@@ -1,0 +1,17 @@
+services:
+  phpfpm:
+    image: iotlab/iotlab-data-proxy-phpfpm:latest
+    volumes: !override
+      - app:/app
+      - app_var:/app/var
+
+  nginx:
+    volumes: !override
+      - ./.docker/templates:/etc/nginx/templates:ro
+      - ./.docker/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./.docker/nginx.htpasswd:/etc/nginx/.htpasswd:ro
+      - app:/app
+
+volumes:
+  app:
+  app_var:
