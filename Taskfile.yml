@@ -8,43 +8,25 @@ dotenv: ['.env.local']
 vars:
   DOCKER_COMPOSE: '{{.TASK_DOCKER_COMPOSE | default "docker compose"}}'
   NGINX_HTPASSWD_PATH: .docker/nginx.htpasswd
+  # Must match the network name used in the compose files
+  DOCKER_DATA_VEHICLE_NETWORK: iotlab-data-proxy-data-vehicle
 
 tasks:
   default:
-    cmd: task --list
+    cmd: task --list --sort none
     silent: true
 
-  site:install:
-    desc: Install site from scratch
-    prompt: Really? This will destroy all your data.
-    cmds:
-      - task: site:update
+  data-vehicles:create-network:
+    internal: true
+    desc: Create docker network ({{.DOCKER_DATA_VEHICLE_NETWORK}}) for data vehicles
+    cmd: docker network create {{.DOCKER_DATA_VEHICLE_NETWORK}} || true
 
-  site:update:
-    desc: Pull and restart docker services. Update site.
-    deps:
-      - data-vehicle:create-network
-    cmds:
-      - task: compose
-        vars:
-          TASK_ARGS: pull --ignore-pull-failures
-      - task: compose
-        vars:
-          TASK_ARGS: up --detach --remove-orphans --wait
-      - task: console
-        vars:
-          TASK_ARGS: doctrine:migrations:migrate --no-interaction
-
-  data-vehicle:create-network:
-    desc: Create docker network for data vehicles
-    cmd: docker network create iotlab-data-proxy-data-vehicle || true
-
-  data-vehicle:start:
-    desc: Start data vehichles
+  data-vehicles:start:
+    desc: Start data vehicles
     preconditions:
       - sh: test -f {{.NGINX_HTPASSWD_PATH}}
         msg: |
-          htpasswd for data vehichle endpoints not found. Run
+          htpasswd for data vehicle health endpoints not found. Run
 
             htpasswd -c {{.NGINX_HTPASSWD_PATH}}
 
@@ -57,30 +39,40 @@ tasks:
         - data-vehicles/quantumleap
       cmd: docker compose --project-directory {{.ITEM}} up --detach --remove-orphans
 
-  data-vehicle:ping:
-    desc: Png data vehichle health endpoints
+  data-vehicles:check-health:
+    desc: 'Send requests to data vehicle health endpoints. Usage: `task {{.TASK}} USERNAME=… PASSWORD=…`'
     cmds:
-      - task: compose
+      - for:
+          - /scorpio/q/health
+          - /quantumleap/health
+        task: compose
         vars:
-          TASK_ARGS: exec phpfpm curl --user "{{.USERNAME}}:{{.PASSWORD}}" "http://nginx:8080/scorpio/q/health"
-      - task: compose
-        vars:
-          TASK_ARGS: exec phpfpm curl --user "{{.USERNAME}}:{{.PASSWORD}}" "http://nginx:8080/quantumleap/version"
+          TASK_ARGS: exec phpfpm curl --user "{{.USERNAME}}:{{.PASSWORD}}" "http://nginx:8080/{{.ITEM}}"
     requires:
       vars:
         - USERNAME
         - PASSWORD
 
-  compose:
-    internal:
-    cmd: '{{.DOCKER_COMPOSE}} {{.TASK_ARGS}} {{.CLI_ARGS}}'
+  app:install:
+    desc: Install app from scratch
+    prompt: Really? This will destroy all your data.
+    cmds:
+      - task: app:update
 
-  console:
-    desc: Run Symfony console command, e.g. `task {{.TASK}} -- app:user:login …`
-    cmd:
-      task: compose
-      vars:
-        TASK_ARGS: exec phpfpm php bin/console {{.TASK_ARGS}}
+  app:update:
+    desc: Pull and restart app docker services. Update Symfony app.
+    deps:
+      - data-vehicle:create-network
+    cmds:
+      - task: compose
+        vars:
+          TASK_ARGS: pull --ignore-pull-failures
+      - task: compose
+        vars:
+          TASK_ARGS: up --detach --remove-orphans --wait
+      - task: console
+        vars:
+          TASK_ARGS: doctrine:migrations:migrate --no-interaction
 
   coding-standards:apply:
     desc: 'Apply coding standards'
@@ -123,3 +115,14 @@ tasks:
       - task: compose
         vars:
           TASK_ARGS: run --rm prettier '**/*.{yml,yaml}' --check
+
+  compose:
+    internal: true
+    cmd: '{{.DOCKER_COMPOSE}} {{.TASK_ARGS}} {{.CLI_ARGS}}'
+
+  console:
+    desc: Run Symfony console command, e.g. `task {{.TASK}} -- app:user:login …`
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: exec phpfpm php bin/console {{.TASK_ARGS}}

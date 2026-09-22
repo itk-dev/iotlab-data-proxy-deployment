@@ -35,7 +35,7 @@ server {
         }
     }
 
-    location = /scorpio/q/health {
+    location ~ /scorpio/(q/health) {
         auth_basic "health";
         auth_basic_user_file ${NGINX_HEALTH_AUTH_BASIC_USER_FILE};
 
@@ -43,21 +43,21 @@ server {
         resolver 127.0.0.11;
 
         # Proxy to Scorpio broker
-        proxy_pass http://${NGINX_SCORPIO}/q/health;
+        proxy_pass http://${NGINX_SCORPIO}/$1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
-    location = /quantum_leap/version {
+    location ~ /quantum_leap/(health|version) {
         auth_basic "health";
         auth_basic_user_file ${NGINX_HEALTH_AUTH_BASIC_USER_FILE};
 
         resolver 127.0.0.11;
 
         # Proxy to QuantumLeap
-        proxy_pass http://${NGINX_QUANTUM_LEAP}/version;
+        proxy_pass http://${NGINX_QUANTUM_LEAP}/$1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
