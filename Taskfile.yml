@@ -1,0 +1,125 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+# https://taskfile.dev/usage/#env-files
+dotenv: ['.env.local']
+
+vars:
+  DOCKER_COMPOSE: '{{.TASK_DOCKER_COMPOSE | default "docker compose"}}'
+  NGINX_HTPASSWD_PATH: .docker/nginx.htpasswd
+
+tasks:
+  default:
+    cmd: task --list
+    silent: true
+
+  site:install:
+    desc: Install site from scratch
+    prompt: Really? This will destroy all your data.
+    cmds:
+      - task: site:update
+
+  site:update:
+    desc: Pull and restart docker services. Update site.
+    deps:
+      - data-vehicle:create-network
+    cmds:
+      - task: compose
+        vars:
+          TASK_ARGS: pull --ignore-pull-failures
+      - task: compose
+        vars:
+          TASK_ARGS: up --detach --remove-orphans --wait
+      - task: console
+        vars:
+          TASK_ARGS: doctrine:migrations:migrate --no-interaction
+
+  data-vehicle:create-network:
+    desc: Create docker network for data vehicles
+    cmd: docker network create iotlab-data-proxy-data-vehicle || true
+
+  data-vehicle:start:
+    desc: Start data vehichles
+    preconditions:
+      - sh: test -f {{.NGINX_HTPASSWD_PATH}}
+        msg: |
+          htpasswd for data vehichle endpoints not found. Run
+
+            htpasswd -c {{.NGINX_HTPASSWD_PATH}}
+
+          to create it.
+    deps:
+      - data-vehicle:create-network
+    cmd:
+      for:
+        - data-vehicles/scorpio
+        - data-vehicles/quantumleap
+      cmd: docker compose --project-directory {{.ITEM}} up --detach --remove-orphans
+
+  data-vehicle:ping:
+    desc: Png data vehichle health endpoints
+    cmds:
+      - task: compose
+        vars:
+          TASK_ARGS: exec phpfpm curl --user "{{.USERNAME}}:{{.PASSWORD}}" "http://nginx:8080/scorpio/q/health"
+      - task: compose
+        vars:
+          TASK_ARGS: exec phpfpm curl --user "{{.USERNAME}}:{{.PASSWORD}}" "http://nginx:8080/quantumleap/version"
+    requires:
+      vars:
+        - USERNAME
+        - PASSWORD
+
+  compose:
+    internal:
+    cmd: '{{.DOCKER_COMPOSE}} {{.TASK_ARGS}} {{.CLI_ARGS}}'
+
+  console:
+    desc: Run Symfony console command, e.g. `task {{.TASK}} -- app:user:login …`
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: exec phpfpm php bin/console {{.TASK_ARGS}}
+
+  coding-standards:apply:
+    desc: 'Apply coding standards'
+    cmds:
+      - task: coding-standards:markdown:apply
+      - task: coding-standards:yaml:apply
+
+  coding-standards:check:
+    desc: 'Apply coding standards'
+    cmds:
+      - task: coding-standards:markdown:check
+      - task: coding-standards:yaml:check
+
+  coding-standards:markdown:apply:
+    desc: 'Apply coding standards for Markdown'
+    cmds:
+      - task: compose
+        vars:
+          TASK_ARGS: run --rm markdownlint '**/*.md' --fix
+
+  coding-standards:markdown:check:
+    desc: 'Apply and check coding standards for Markdown'
+    cmds:
+      - task: coding-standards:markdown:apply
+      - task: compose
+        vars:
+          TASK_ARGS: run --rm markdownlint '**/*.md'
+
+  coding-standards:yaml:apply:
+    desc: 'Apply coding standards for YAML'
+    cmds:
+      - task: compose
+        vars:
+          TASK_ARGS: run --rm prettier '**/*.{yml,yaml}' --write
+
+  coding-standards:yaml:check:
+    desc: 'Apply and check coding standards for YAML'
+    cmds:
+      - task: coding-standards:yaml:apply
+      - task: compose
+        vars:
+          TASK_ARGS: run --rm prettier '**/*.{yml,yaml}' --check

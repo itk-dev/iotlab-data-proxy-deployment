@@ -1,16 +1,28 @@
+networks:
+  iotlab-data-proxy-data-vehicle:
+    external: true
+
 services:
   phpfpm:
     image: iotlab/iotlab-data-proxy-phpfpm:latest
+    environment:
+      DEFAULT_URI: https://${COMPOSE_DOMAIN}
     volumes: !override
       - app:/app
       - app_var:/app/var
 
   nginx:
+    environment:
+      NGINX_SCORPIO: scorpio:9090
+      NGINX_QUANTUM_LEAP: quantumleap:8668
+      NGINX_HEALTH_AUTH_BASIC_USER_FILE: ${NGINX_HEALTH_AUTH_BASIC_USER_FILE:-/etc/nginx/.htpasswd}
     volumes: !override
       - ./.docker/templates:/etc/nginx/templates:ro
       - ./.docker/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./.docker/nginx.htpasswd:/etc/nginx/.htpasswd:ro
       - app:/app
+    networks:
+      - iotlab-data-proxy-data-vehicle
 
 volumes:
   app:

@@ -1,0 +1,77 @@
+# https://quantumleap.readthedocs.io/en/latest/admin/installing/
+
+networks:
+  iotlab-data-proxy-data-vehicle:
+    external: true
+  quantumleap:
+
+services:
+  orion:
+    image: fiware/orion:${ORION_VERSION:-3.3.1}
+    command: -logLevel DEBUG -noCache -dbhost mongo
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://0.0.0.0:1026/version"]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+    networks:
+      - quantumleap
+    depends_on:
+      - mongo
+    platform: "linux/amd64"
+
+  # Database for orion
+  mongo:
+    image: mongo:${MONGO_VERSION:-4.4}
+    volumes:
+      - .docker/data/mongo:/data/db
+    networks:
+      - quantumleap
+
+  # ----------------------------------------------------------------------------
+
+  quantumleap:
+    image: orchestracities/quantumleap:${QL_VERSION:-latest}
+    environment:
+      LOGLEVEL: DEBUG
+      POSTGRES_HOST: timescale
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB_NAME: quantumleap
+      POSTGRES_DB_USER: quantumleap
+      POSTGRES_DB_PASS: "*"
+      POSTGRES_USE_SSL: false
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      USE_GEOCODING: true
+      # https://quantumleap.readthedocs.io/en/latest/admin/timescale/#using-the-timescale-back-end
+      # https://quantumleap.readthedocs.io/en/latest/admin/configuration/#database-selection-per-different-tenant
+      QL_CONFIG: /data/config/ql-config.yaml
+    volumes:
+      - ./ql-config.yaml:/data/config/ql-config.yaml
+    networks:
+      - iotlab-data-proxy-data-vehicle
+      - quantumleap
+    depends_on:
+      - redis
+      - timescale
+    platform: "linux/amd64"
+
+  redis:
+    image: redis:${REDIS_VERSION:-6.2.3}
+    volumes:
+      - ./.docker/data/redis:/data
+    networks:
+      - quantumleap
+
+  timescale:
+    image: timescale/timescaledb-ha:${TIMESCALE_VERSION:-pg17.9-ts2.25.2-oss}
+    volumes:
+      # https://www.w3tutorials.net/blog/how-to-create-user-database-in-script-for-docker-postgres/
+      - ./01-init.sql:/docker-entrypoint-initdb.d/01-init.sql
+      # https://github.com/timescale/timescaledb-docker-ha/blob/master/Dockerfile
+      - ./.docker/data/timescale:/home/postgres/pgdata/data
+    # Mount init script
+    environment:
+      - POSTGRES_PASSWORD=*
+    networks:
+      - quantumleap

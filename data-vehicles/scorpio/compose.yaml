@@ -1,0 +1,37 @@
+# https://github.com/ScorpioBroker/ScorpioBroker/tree/development-quarkus
+
+networks:
+  iotlab-data-proxy-data-vehicle:
+    external: true
+  scorpio:
+
+services:
+  scorpio:
+    image: scorpiobroker/all-in-one-runner:java-latest
+    restart: "no"
+    ports:
+      - "9090"
+    environment:
+      - HTTP_EXPOSE=9090:9999
+      - DBHOST=scorpio-db
+      # Ships as 1000, which is below the number of entities a single
+      # data set already publishes. Keep at or above APP_BROKER_MAX_RESULTS.
+      - SCORPIO_ENTITY_MAX_LIMIT=10000
+    depends_on:
+      - "scorpio-db"
+    networks:
+      - iotlab-data-proxy-data-vehicle
+      - scorpio
+    platform: "linux/amd64"
+
+  scorpio-db:
+    image: postgis/postgis
+    environment:
+      - POSTGRES_USER=ngb
+      - POSTGRES_PASSWORD=ngb
+      - POSTGRES_DB=ngb
+    networks:
+      - scorpio
+    platform: "linux/amd64"
+    # https://stackoverflow.com/a/58806511
+    command: ["postgres", "-c", "log_statement=all"]
