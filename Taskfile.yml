@@ -2,6 +2,14 @@
 
 version: '3'
 
+includes:
+  scorpio:
+    taskfile: ./data-vehicles/scorpio
+    dir: ./data-vehicles/scorpio
+  quantumleap:
+    taskfile: ./data-vehicles/quantumleap
+    dir: ./data-vehicles/quantumleap
+
 # https://taskfile.dev/usage/#env-files
 dotenv: ['.env.local']
 
@@ -16,11 +24,6 @@ tasks:
     cmd: task --list --sort none
     silent: true
 
-  data-vehicles:create-network:
-    internal: true
-    desc: Create docker network ({{.DOCKER_DATA_VEHICLE_NETWORK}}) for data vehicles
-    cmd: docker network create {{.DOCKER_DATA_VEHICLE_NETWORK}} || true
-
   data-vehicles:start:
     desc: Start data vehicles
     preconditions:
@@ -32,7 +35,25 @@ tasks:
 
           to create it.
     deps:
-      - data-vehicle:create-network
+      - data-vehicles:create-network
+    cmd:
+      for:
+        - data-vehicles/scorpio
+        - data-vehicles/quantumleap
+      cmd: docker compose --project-directory {{.ITEM}} up --detach --remove-orphans
+
+  data-vehicles:stop:
+    desc: Stop data vehicles
+    preconditions:
+      - sh: test -f {{.NGINX_HTPASSWD_PATH}}
+        msg: |
+          htpasswd for data vehicle health endpoints not found. Run
+
+            htpasswd -c {{.NGINX_HTPASSWD_PATH}}
+
+          to create it.
+    deps:
+      - data-vehicles:create-network
     cmd:
       for:
         - data-vehicles/scorpio
@@ -43,8 +64,9 @@ tasks:
     desc: 'Send requests to data vehicle health endpoints. Usage: `task {{.TASK}} USERNAME=… PASSWORD=…`'
     cmds:
       - for:
-          - /scorpio/q/health
-          - /quantumleap/health
+          - scorpio/q/health
+          - quantumleap/health
+          - quantumleap/version
         task: compose
         vars:
           TASK_ARGS: exec phpfpm curl --user "{{.USERNAME}}:{{.PASSWORD}}" "http://nginx:8080/{{.ITEM}}"
@@ -53,16 +75,21 @@ tasks:
         - USERNAME
         - PASSWORD
 
-  app:install:
+  data-vehicles:create-network:
+    internal: true
+    desc: Create docker network ({{.DOCKER_DATA_VEHICLE_NETWORK}}) for data vehicles
+    cmd: docker network create {{.DOCKER_DATA_VEHICLE_NETWORK}} || true
+
+  site:install:
     desc: Install app from scratch
     prompt: Really? This will destroy all your data.
     cmds:
-      - task: app:update
+      - task: site:update
 
-  app:update:
+  site:update:
     desc: Pull and restart app docker services. Update Symfony app.
     deps:
-      - data-vehicle:create-network
+      - data-vehicles:create-network
     cmds:
       - task: compose
         vars:
@@ -73,6 +100,17 @@ tasks:
       - task: console
         vars:
           TASK_ARGS: doctrine:migrations:migrate --no-interaction
+
+  compose:container:list-all:
+    desc: List all containers (app and data vehicles)
+    cmd:
+      for:
+        - iotlab-data-proxy-deployment
+        - iotlab-data-proxy-deployment-scorpio
+        - iotlab-data-proxy-deployment-quantumleap
+      task: compose
+      vars:
+        TASK_ARGS: --project-name {{.ITEM}} ps --all
 
   coding-standards:apply:
     desc: 'Apply coding standards'
@@ -116,6 +154,7 @@ tasks:
         vars:
           TASK_ARGS: run --rm prettier '**/*.{yml,yaml}' --check
 
+  # Helper tasks
   compose:
     internal: true
     cmd: '{{.DOCKER_COMPOSE}} {{.TASK_ARGS}} {{.CLI_ARGS}}'

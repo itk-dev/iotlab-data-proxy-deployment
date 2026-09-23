@@ -50,14 +50,14 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
-    location ~ /quantum_leap/(health|version) {
+    location ~ /quantumleap/(health|version) {
         auth_basic "health";
         auth_basic_user_file ${NGINX_HEALTH_AUTH_BASIC_USER_FILE};
 
         resolver 127.0.0.11;
 
         # Proxy to QuantumLeap
-        proxy_pass http://${NGINX_QUANTUM_LEAP}/$1;
+        proxy_pass http://${NGINX_QUANTUMLEAP}/$1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -83,15 +83,15 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
-    # Match /quantum_leap and /quantum_leap/«path»
-    location ~ /quantum_leap(?:/(.+))?$ {
+    # Match /quantumleap and /quantumleap/«path»
+    location ~ /quantumleap(?:/(.+))?$ {
         auth_request /_auth;
         set $proxy_request_path $1;
 
         resolver 127.0.0.11;
 
         # Proxy to QuantumLeap
-        proxy_pass http://${NGINX_QUANTUM_LEAP}/$proxy_request_path;
+        proxy_pass http://${NGINX_QUANTUMLEAP}/$proxy_request_path;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

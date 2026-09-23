@@ -6,30 +6,6 @@ networks:
   quantumleap:
 
 services:
-  orion:
-    image: fiware/orion:${ORION_VERSION:-3.3.1}
-    command: -logLevel DEBUG -noCache -dbhost mongo
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://0.0.0.0:1026/version"]
-      interval: 1m
-      timeout: 10s
-      retries: 3
-    networks:
-      - quantumleap
-    depends_on:
-      - mongo
-    platform: "linux/amd64"
-
-  # Database for orion
-  mongo:
-    image: mongo:${MONGO_VERSION:-4.4}
-    volumes:
-      - .docker/data/mongo:/data/db
-    networks:
-      - quantumleap
-
-  # ----------------------------------------------------------------------------
-
   quantumleap:
     image: orchestracities/quantumleap:${QL_VERSION:-latest}
     environment:

@@ -32,13 +32,9 @@ architecture-beta
     group quantumleap(cloud)[QuantumLeap]
 
     service quantumleap_quantumleap[QuantumLeap] in quantumleap
-    service quantumleap_orion[Orion] in quantumleap
-    service quantumleap_mongo(database)[Mongo] in quantumleap
     service quantumleap_redis[Redis] in quantumleap
     service quantumleap_timescale(database)[Timescale] in quantumleap
 
-    quantumleap_quantumleap:B -- T:quantumleap_orion
-    quantumleap_orion:L -- R:quantumleap_mongo
     quantumleap_quantumleap:L -- R:quantumleap_redis
     quantumleap_quantumleap:L -- R:quantumleap_timescale
 
@@ -102,7 +98,7 @@ perform the steps. Run `task` to see the list of tasks.
 
    ``` shell name=data-vehicle-check-health
    docker compose exec phpfpm curl --user "health:an-apple-a-day-…" "http://nginx:8080/scorpio/q/health"
-   docker compose exec phpfpm curl --user "health:an-apple-a-day-…" "http://nginx:8080/quantumleap/version"
+   docker compose exec phpfpm curl --user "health:an-apple-a-day-…" "http://nginx:8080/quantumleap/health"
    ```
 
 6. Create an admin user and sign in:
@@ -111,3 +107,78 @@ perform the steps. Run `task` to see the list of tasks.
    docker compose exec phpfpm php bin/console app:user:create admin@example.localhost --role ROLE_ADMIN
    docker compose exec phpfpm php bin/console app:user:login admin@example.localhost
    ```
+
+## Tying it all together
+
+We need a subscription that sends all data from Scorpio to QuantumLeap. A task can help with that:
+
+``` shell
+task scorpio:quantumleap:subscription:create
+```
+
+Check that the subscription has been created:
+
+``` shell
+task scorpio:subscriptions:get
+```
+
+Create an entity in Scorpio to check that the subscription works:
+
+``` shell name=scorpio-create-entity
+docker compose --project-name iotlab-data-proxy-deployment-scorpio exec --no-TTY scorpio \
+  curl --silent --verbose --show-error http://localhost:9090/ngsi-ld/v1/entities --header 'content-type: application/json' --data @- <<'JSON'
+{
+  "id": "urn:test-entity",
+  "type": "test",
+  "temperature": {
+    "value": 23,
+    "type": "Property"
+  },
+  "pressure": {
+    "value": 720,
+    "type": "Property"
+  }
+}
+JSON
+```
+
+Show the subscription:
+
+``` shell
+task scorpio:subscriptions:get
+```
+
+and check `timesSent` (or `timesFailed`) and other stuff.
+
+Update the entity:
+
+``` shell name=scorpio-create-update
+docker compose --project-name iotlab-data-proxy-deployment-scorpio exec --no-TTY scorpio \
+  curl --silent --verbose --show-error http://localhost:9090/ngsi-ld/v1/entities/urn:test-entity/attrs --header 'content-type: application/json' --request PATCH --data @- <<'JSON'
+{
+  "temperature": {
+    "value": 87,
+    "type": "Property"
+  }
+}
+JSON
+```
+
+Check that the subscription has been sent more times:
+
+``` shell
+task scorpio:subscriptions:get
+```
+
+and check the entities in QuantumLeap:
+
+``` shell
+task quantumleap:entities:get
+```
+
+## Development
+
+The development setup is (currently) the default [ITK-dev docker
+setup](https://github.com/itk-dev/devops_itkdev-docker/) with using the [symfony-8
+template](https://github.com/itk-dev/devops_itkdev-docker/tree/develop/templates/symfony-8) with any tweaks to host the
+Data proxy made in `docker-compose.override.yml` (and `docker-compose.server.override.yml` for production).

@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+tasks:
+  entities:get:
+    desc: Get all entities
+    cmd: docker compose exec quantumleap curl http://localhost:8668/v2/entities
