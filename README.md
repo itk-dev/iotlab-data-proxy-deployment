@@ -4,12 +4,14 @@ ITK Dev deployment for the [IoTLab Data proxy](https://github.com/ITKTechLab/iot
 
 The setup consists of three docker compose setups:
 
-1. The main (Symfony) app with nginx
+1. The main (Symfony) app with nginx (<https://iotlab-data-proxy-deployment.local.itkdev.dk/>)
 2. A Scorpio broker
 3. A QuantumLeap instance
 
 nginx is used as a frontend to the app and proxies requests to the two data vehichles, Scorpio and QuantumLeap. A shared
 docker network, `iotlab-data-proxy-data-vehicle`, is used to connect nginx to the actual data vehichles.
+
+In addition, a Grafana setup is also included (<https://grafana.iotlab-data-proxy-deployment.local.itkdev.dk/>).
 
 ``` mermaid
 architecture-beta
@@ -41,6 +43,8 @@ architecture-beta
     app_nginx:B <--> T:quantumleap_quantumleap
     app_nginx:R <--> L:scorpio_scorpio
 ```
+
+
 
 ## Data vehicles
 
@@ -106,6 +110,12 @@ perform the steps. Run `task` to see the list of tasks.
    ``` shell
    docker compose exec phpfpm php bin/console app:user:create admin@example.localhost --role ROLE_ADMIN
    docker compose exec phpfpm php bin/console app:user:login admin@example.localhost
+   ```
+
+7. Reset Grafana database
+
+   ``` shell
+   task grafana:reset-database
    ```
 
 ## Tying it all together

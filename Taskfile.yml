@@ -165,3 +165,35 @@ tasks:
       task: compose
       vars:
         TASK_ARGS: exec phpfpm php bin/console {{.TASK_ARGS}}
+
+  grafana:reset-database:
+    desc: Reset Grafana database.
+    prompt: Really?
+    cmds:
+      - git restore docker-compose.grafana.yml
+      - |
+        git apply <<'EOF'
+        diff --git a/docker-compose.quantumleap.yml b/docker-compose.quantumleap.yml
+        index 92329be..641c646 100644
+        --- a/docker-compose.quantumleap.yml
+        +++ b/docker-compose.quantumleap.yml
+        @@ -122,4 +122,4 @@ services:
+               - ./grafana/provisioning:/etc/grafana/provisioning
+               - ./grafana/provisioning:/etc/grafana/provisioning
+               # Cf. environment variable GF_PATHS_DATA
+        -      - ./.docker/data/grafana/grafana.db:/var/lib/grafana/grafana.db
+        +      # - ./.docker/data/grafana/grafana.db:/var/lib/grafana/grafana.db
+        EOF
+      - mkdir -p .docker/data/grafana/
+      - rm .docker/data/grafana/grafana.db || true
+      - task: compose
+        vars:
+          TASK_ARGS: up --detach --wait grafana
+      - task: compose
+        vars:
+          TASK_ARGS: cp grafana:/var/lib/grafana/grafana.db .docker/data/grafana/grafana.db
+      - git restore docker-compose.quantumleap.yml
+
+      - task: compose
+        vars:
+          TASK_ARGS: up --detach

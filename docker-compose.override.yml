@@ -2,6 +2,9 @@ networks:
   iotlab-data-proxy-data-vehicle:
     external: true
 
+include:
+  - docker-compose.grafana.yml
+
 services:
   phpfpm:
     image: ghcr.io/itktechlab/iotlab-data-proxy:latest
