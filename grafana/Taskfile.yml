@@ -4,7 +4,7 @@ version: '3'
 
 vars:
   COMPOSE_ENV_FILE: grafana/.env
-  COMPOSE_FILE: grafana/docker-compose.yaml
+  COMPOSE_FILE: grafana/docker-compose.yml
 
   GRAFANA_DB_PATH: .docker/data/grafana/grafana.db
   PLUGINS_DIR: grafana/plugins

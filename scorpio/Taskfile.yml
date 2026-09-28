@@ -4,7 +4,7 @@ version: '3'
 
 vars:
   COMPOSE_ENV_FILE: scorpio/.env
-  COMPOSE_FILE: scorpio/docker-compose.yaml
+  COMPOSE_FILE: scorpio/docker-compose.yml
 
   SUBSCRIPTION_ID: 'urn:internal:send-all-data-to-quantumleap'
   CREATE_SUBSCRIPTION_PAYLOAD: |

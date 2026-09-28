@@ -230,10 +230,3 @@ task --dir grafana/plugins update
 
 to update all (currently just one, [NGSI-LD Grafana datasource
 plugin](https://github.com/bfi-de/ngsild-grafana-datasource)) Grafana plugins.
-
-## Development
-
-The development setup is (currently) the default [ITK-dev docker
-setup](https://github.com/itk-dev/devops_itkdev-docker/) with using the [symfony-8
-template](https://github.com/itk-dev/devops_itkdev-docker/tree/develop/templates/symfony-8) with any tweaks to host the
-Data proxy made in `docker-compose.override.yml` (and `docker-compose.server.override.yml` for production).
