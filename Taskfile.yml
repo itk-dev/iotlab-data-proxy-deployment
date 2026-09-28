@@ -4,9 +4,11 @@ version: '3'
 
 includes:
   scorpio:
-    taskfile: ./data-vehicles/scorpio
+    taskfile: ./scorpio
   quantumleap:
-    taskfile: ./data-vehicles/quantumleap
+    taskfile: ./quantumleap
+  grafana:
+    taskfile: ./grafana
 
 # https://taskfile.dev/usage/#env-files
 dotenv: ['.env.local']
@@ -148,26 +150,6 @@ tasks:
       task: compose
       vars:
         TASK_ARGS: exec phpfpm php bin/console {{.TASK_ARGS}}
-
-  grafana:reset-database:
-    desc: Reset Grafana database.
-    prompt: Really?
-    cmds:
-      # Remove volume with Grafana Sqlite database
-      - docker run --rm --volume $PWD:/app itkdev/php8.5-fpm:alpine sed --in-place '/# Cf\. environment variable GF_PATHS_DATA/{n;d;}' docker-compose.grafana.yml
-      # Remove any existing database
-      - mkdir -p .docker/data/grafana/
-      - rm -fr .docker/data/grafana/grafana.db || true
-      # Start Grafana and let it create the default database
-      - task: compose
-        vars:
-          TASK_ARGS: up --detach --wait grafana
-      # Copy the database out from the Grafana service
-      - task: compose
-        vars:
-          TASK_ARGS: cp grafana:/var/lib/grafana/grafana.db .docker/data/grafana/grafana.db
-      # Reinsert volume with Grafana Sqlite database
-      - docker run --rm --volume $PWD:/app itkdev/php8.5-fpm:alpine sed --in-place '/# Cf\. environment variable GF_PATHS_DATA/a \      - ./.docker/data/grafana/grafana.db:/var/lib/grafana/grafana.db' docker-compose.grafana.yml
 
   tear-down:
     desc: Down all containers and remove all data

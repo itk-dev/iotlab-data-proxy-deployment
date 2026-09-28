@@ -1,3 +1,9 @@
+networks:
+  iotlab-data-proxy-data-vehicle:
+    external: true
+  frontend:
+    external: true
+
 services:
   grafana:
     image: grafana/grafana
@@ -32,5 +38,3 @@ services:
       - ./grafana/provisioning:/etc/grafana/provisioning
       # Cf. environment variable GF_PATHS_DATA
       - ./.docker/data/grafana/grafana.db:/var/lib/grafana/grafana.db
-      # https://github.com/bfi-de/ngsild-grafana-datasource/blob/main/README.md
-      - ./grafana/plugins/ngsild-grafana-datasource:/var/lib/grafana/plugins/ngsild-grafana-datasource:ro

@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+vars:
+  COMPOSE_ENV_FILE: grafana/.env
+  COMPOSE_FILE: grafana/docker-compose.yaml
+
+  PLUGINS_DIR: grafana/plugins
+  NGSILD_GRAFANA_DATASOURCE_VERSION: 1.2.2
+
+tasks:
+  reset-database:
+    desc: Reset Grafana database.
+    prompt: Really?
+    cmds:
+      # Remove volume with Grafana Sqlite database
+      - docker run --rm --volume $PWD:/app itkdev/php8.5-fpm:alpine sed --in-place '/# Cf\. environment variable GF_PATHS_DATA/{n;d;}' {{.COMPOSE_FILE}}
+      # Remove any existing database
+      - mkdir -p .docker/data/grafana/
+      - rm -fr .docker/data/grafana/grafana.db || true
+      # Start Grafana and let it create the default database
+      - task: compose
+        vars:
+          TASK_ARGS: up --detach --wait grafana
+      # Copy the database out from the Grafana service
+      - task: compose
+        vars:
+          TASK_ARGS: cp grafana:/var/lib/grafana/grafana.db .docker/data/grafana/grafana.db
+      # Reinsert volume with Grafana Sqlite database
+      - docker run --rm --volume $PWD:/app itkdev/php8.5-fpm:alpine sed --in-place '/# Cf\. environment variable GF_PATHS_DATA/a \      - ./.docker/data/grafana/grafana.db:/var/lib/grafana/grafana.db' {{.COMPOSE_FILE}}
+
+  plugins:update:
+    desc: Update all plugins
+    cmds:
+      # https://github.com/bfi-de/ngsild-grafana-datasource/blob/main/README.md
+      - |
+        curl --location --silent https://github.com/bfi-de/ngsild-grafana-datasource/releases/download/v{{.NGSILD_GRAFANA_DATASOURCE_VERSION}}/ngsild-grafana-datasource-{{.NGSILD_GRAFANA_DATASOURCE_VERSION}}.tgz \
+          --output {{.PLUGINS_DIR}}/ngsild-grafana-datasource.tgz
+      - tar xvf {{.PLUGINS_DIR}}/ngsild-grafana-datasource.tgz
+
+  # Helper task
+  compose:
+    # internal: true
+    cmd:
+      # Run the parent "compose" task
+      task: :compose
+      vars:
+        TASK_ARGS: --env-file {{.COMPOSE_ENV_FILE}} --file {{.COMPOSE_FILE}} --project-directory . {{.TASK_ARGS}}
