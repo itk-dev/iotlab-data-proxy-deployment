@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+vars:
+  COMPOSE_ENV_FILE: data-vehicles/quantumleap/.env
+  COMPOSE_FILE: data-vehicles/quantumleap/docker-compose.yaml
+
+tasks:
+  start:
+    desc: Start all QuantumLeap containers
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: up --detach --wait
+
+  stop:
+    desc: Stop all QuantumLeap containers
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: stop
+
+  down:
+    desc: Stop and remove all QuantumLeap containers
+    prompt: Really?
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: stop
+
+  entities:get:
+    desc: Get all entities
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: exec quantumleap curl http://localhost:8668/v2/entities
+
+  # Helper task
+  compose:
+    # internal: true
+    cmd:
+      # Run the parent "compose" task
+      task: :compose
+      vars:
+        TASK_ARGS: --env-file {{.COMPOSE_ENV_FILE}} --file {{.COMPOSE_FILE}} --project-directory . {{.TASK_ARGS}}

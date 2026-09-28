@@ -23,7 +23,7 @@ services:
       # https://quantumleap.readthedocs.io/en/latest/admin/configuration/#database-selection-per-different-tenant
       QL_CONFIG: /data/config/ql-config.yaml
     volumes:
-      - ./ql-config.yaml:/data/config/ql-config.yaml
+      - ./data-vehicles/quantumleap/ql-config.yaml:/data/config/ql-config.yaml
     networks:
       - iotlab-data-proxy-data-vehicle
       - quantumleap
@@ -43,11 +43,13 @@ services:
     image: timescale/timescaledb-ha:${TIMESCALE_VERSION:-pg17.9-ts2.25.2-oss}
     volumes:
       # https://www.w3tutorials.net/blog/how-to-create-user-database-in-script-for-docker-postgres/
-      - ./01-init.sql:/docker-entrypoint-initdb.d/01-init.sql
+      - ./data-vehicles/quantumleap/01-init.sql:/docker-entrypoint-initdb.d/01-init.sql
       # https://github.com/timescale/timescaledb-docker-ha/blob/master/Dockerfile
       - ./.docker/data/timescale:/home/postgres/pgdata/data
     # Mount init script
     environment:
       - POSTGRES_PASSWORD=*
     networks:
+      # Grafana wants to connect to the database
+      - iotlab-data-proxy-data-vehicle
       - quantumleap

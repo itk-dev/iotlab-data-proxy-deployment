@@ -5,10 +5,8 @@ version: '3'
 includes:
   scorpio:
     taskfile: ./data-vehicles/scorpio
-    dir: ./data-vehicles/scorpio
   quantumleap:
     taskfile: ./data-vehicles/quantumleap
-    dir: ./data-vehicles/quantumleap
 
 # https://taskfile.dev/usage/#env-files
 dotenv: ['.env.local']
@@ -36,29 +34,9 @@ tasks:
           to create it.
     deps:
       - data-vehicles:create-network
-    cmd:
-      for:
-        - data-vehicles/scorpio
-        - data-vehicles/quantumleap
-      cmd: docker compose --project-directory {{.ITEM}} up --detach --remove-orphans
-
-  data-vehicles:stop:
-    desc: Stop data vehicles
-    preconditions:
-      - sh: test -f {{.NGINX_HTPASSWD_PATH}}
-        msg: |
-          htpasswd for data vehicle health endpoints not found. Run
-
-            htpasswd -c {{.NGINX_HTPASSWD_PATH}}
-
-          to create it.
-    deps:
-      - data-vehicles:create-network
-    cmd:
-      for:
-        - data-vehicles/scorpio
-        - data-vehicles/quantumleap
-      cmd: docker compose --project-directory {{.ITEM}} up --detach --remove-orphans
+    cmds:
+      - task: scorpio:start
+      - task: quantumleap:start
 
   data-vehicles:check-health:
     desc: 'Send requests to data vehicle health endpoints. Usage: `task {{.TASK}} USERNAME=… PASSWORD=…`'
@@ -78,7 +56,10 @@ tasks:
   data-vehicles:create-network:
     internal: true
     desc: Create docker network ({{.DOCKER_DATA_VEHICLE_NETWORK}}) for data vehicles
-    cmd: docker network create {{.DOCKER_DATA_VEHICLE_NETWORK}} || true
+    cmd: |
+      if [ ! docker network inspect {{.DOCKER_DATA_VEHICLE_NETWORK}} > /dev/null 2>&1 ]; then
+        docker network create {{.DOCKER_DATA_VEHICLE_NETWORK}}
+      fi
 
   site:install:
     desc: Install app from scratch
@@ -103,14 +84,16 @@ tasks:
 
   compose:container:list-all:
     desc: List all containers (app and data vehicles)
-    cmd:
-      for:
-        - iotlab-data-proxy-deployment
-        - iotlab-data-proxy-deployment-scorpio
-        - iotlab-data-proxy-deployment-quantumleap
-      task: compose
-      vars:
-        TASK_ARGS: --project-name {{.ITEM}} ps --all
+    cmds:
+      - task: compose
+        vars:
+          TASK_ARGS: ps --all
+      - task: scorpio:compose
+        vars:
+          TASK_ARGS: ps --all
+      - task: quantumleap:compose
+        vars:
+          TASK_ARGS: ps --all
 
   coding-standards:apply:
     desc: 'Apply coding standards'
@@ -170,30 +153,34 @@ tasks:
     desc: Reset Grafana database.
     prompt: Really?
     cmds:
-      - git restore docker-compose.grafana.yml
-      - |
-        git apply <<'EOF'
-        diff --git a/docker-compose.quantumleap.yml b/docker-compose.quantumleap.yml
-        index 92329be..641c646 100644
-        --- a/docker-compose.quantumleap.yml
-        +++ b/docker-compose.quantumleap.yml
-        @@ -122,4 +122,4 @@ services:
-               - ./grafana/provisioning:/etc/grafana/provisioning
-               - ./grafana/provisioning:/etc/grafana/provisioning
-               # Cf. environment variable GF_PATHS_DATA
-        -      - ./.docker/data/grafana/grafana.db:/var/lib/grafana/grafana.db
-        +      # - ./.docker/data/grafana/grafana.db:/var/lib/grafana/grafana.db
-        EOF
+      # Remove volume with Grafana Sqlite database
+      - docker run --rm --volume $PWD:/app itkdev/php8.5-fpm:alpine sed --in-place '/# Cf\. environment variable GF_PATHS_DATA/{n;d;}' docker-compose.grafana.yml
+      # Remove any existing database
       - mkdir -p .docker/data/grafana/
-      - rm .docker/data/grafana/grafana.db || true
+      - rm -fr .docker/data/grafana/grafana.db || true
+      # Start Grafana and let it create the default database
       - task: compose
         vars:
           TASK_ARGS: up --detach --wait grafana
+      # Copy the database out from the Grafana service
       - task: compose
         vars:
           TASK_ARGS: cp grafana:/var/lib/grafana/grafana.db .docker/data/grafana/grafana.db
-      - git restore docker-compose.quantumleap.yml
+      # Reinsert volume with Grafana Sqlite database
+      - docker run --rm --volume $PWD:/app itkdev/php8.5-fpm:alpine sed --in-place '/# Cf\. environment variable GF_PATHS_DATA/a \      - ./.docker/data/grafana/grafana.db:/var/lib/grafana/grafana.db' docker-compose.grafana.yml
 
+  tear-down:
+    desc: Down all containers and remove all data
+    prompt: This will remove all your data. Continue?
+    cmds:
+      - task: scorpio:down
+      - task: quantumleap:down
       - task: compose
         vars:
-          TASK_ARGS: up --detach
+          TASK_ARGS: down
+      - for:
+          - grafana
+          - redis
+          - scorpio
+          - timescale
+        cmd: rm -fr .docker/data/{{.ITEM}}

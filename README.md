@@ -15,36 +15,42 @@ In addition, a Grafana setup is also included (<https://grafana.iotlab-data-prox
 
 ``` mermaid
 architecture-beta
-    group app(cloud)[App]
+    group app[App]
 
-    service app_db(database)[Database] in app
+    service app_db[Database] in app
     service app_symfony[Symfony] in app
     service app_nginx(internet)[nginx] in app
 
     app_nginx:L -- R:app_symfony
     app_symfony:T -- B:app_db
 
-    group scorpio(cloud)[Scorpio]
+    group scorpio[Scorpio]
 
     service scorpio_scorpio[Scorpio] in scorpio
-    service scorpio_db(database)[PostGIS] in scorpio
+    service scorpio_db[PostGIS] in scorpio
 
     scorpio_scorpio:B -- T:scorpio_db
 
-    group quantumleap(cloud)[QuantumLeap]
+    group quantumleap[QuantumLeap]
 
     service quantumleap_quantumleap[QuantumLeap] in quantumleap
     service quantumleap_redis[Redis] in quantumleap
-    service quantumleap_timescale(database)[Timescale] in quantumleap
+    service quantumleap_timescale[Timescale] in quantumleap
 
     quantumleap_quantumleap:L -- R:quantumleap_redis
     quantumleap_quantumleap:L -- R:quantumleap_timescale
 
     app_nginx:B <--> T:quantumleap_quantumleap
     app_nginx:R <--> L:scorpio_scorpio
+
+    group grafana[Grafana]
+
+    service grafana_grafana[Grafana] in grafana
+
+    app_nginx:T <--> B:grafana_grafana
 ```
 
-
+All data for data vehichles and Grafana is stored in the `.docker/data` folder.
 
 ## Data vehicles
 
@@ -71,52 +77,46 @@ Health endpoints in the data vehicles are using basic auth rather that using the
 This section shows all steps needed to install and update the setup, but a Taskfile is provided to make it easier to
 perform the steps. Run `task` to see the list of tasks.
 
-1. Create `.docker/nginx.htpasswd` with username and password for health endpoints, e.g.
+1. Create `.docker/nginx.htpasswd` with username and password for data vehicle health endpoints, e.g.
 
    ``` shell
    htpasswd -cb .docker/nginx.htpasswd health an-apple-a-day-…
    ```
 
-2. Create docker network for data vehichles:
-
-   ``` shell name=docker-create-network
-   docker network create iotlab-data-proxy-data-vehicle || true
-   ```
-
 3. Start data vehicles:
 
-   ``` shell name=data-vehicle-start
-   docker compose --file data-vehicles/scorpio/compose.yaml up --detach
-   docker compose --file data-vehicles/quantumleap/compose.yaml up --detach
+   ``` shell
+   task data-vehicles:start
    ```
 
-4. Start the app:
+4. Create empty database for Grafana:
 
-   ``` shell name=start
-   docker compose pull --ignore-pull-failures
-   docker compose up --detach --remove-orphans --wait
-   docker compose exec phpfpm php bin/console doctrine:migrations:migrate --no-interaction
+   ``` shell
+   task grafana:reset-database --yes
    ```
 
-5. Check the health endpoint using the credentials created in step 1:
+5. Start the app:
 
-   ``` shell name=data-vehicle-check-health
-   docker compose exec phpfpm curl --user "health:an-apple-a-day-…" "http://nginx:8080/scorpio/q/health"
-   docker compose exec phpfpm curl --user "health:an-apple-a-day-…" "http://nginx:8080/quantumleap/health"
+   ``` shell
+   task site:update
    ```
 
-6. Create an admin user and sign in:
+6. Create an app admin user and sign in:
 
    ``` shell
    docker compose exec phpfpm php bin/console app:user:create admin@example.localhost --role ROLE_ADMIN
    docker compose exec phpfpm php bin/console app:user:login admin@example.localhost
    ```
 
-7. Reset Grafana database
-
-   ``` shell
-   task grafana:reset-database
-   ```
+> [!CAUTION]
+> Special care must be taken to create the SQLite database for Grafana due to how Docker Composer volumes work. Run
+>
+>   ``` shell
+>   task grafana:reset-database --yes
+>   ```
+> to create (reset) the Grafana database.
+>
+> Sign in to Grafana (<https://grafana.iotlab-data-proxy-deployment.local.itkdev.dk/>) with the default username and password (cf. [Sign in to Grafana](https://grafana.com/docs/grafana/latest/setup-grafana/sign-in-to-grafana/#sign-in-to-grafana))
 
 ## Tying it all together
 
@@ -134,7 +134,7 @@ task scorpio:subscriptions:get
 
 Create an entity in Scorpio to check that the subscription works:
 
-``` shell name=scorpio-create-entity
+``` shell name=scorpio-entity-create
 docker compose --project-name iotlab-data-proxy-deployment-scorpio exec --no-TTY scorpio \
   curl --silent --verbose --show-error http://localhost:9090/ngsi-ld/v1/entities --header 'content-type: application/json' --data @- <<'JSON'
 {
@@ -162,7 +162,7 @@ and check `timesSent` (or `timesFailed`) and other stuff.
 
 Update the entity:
 
-``` shell name=scorpio-create-update
+``` shell name=scorpio-entity-update
 docker compose --project-name iotlab-data-proxy-deployment-scorpio exec --no-TTY scorpio \
   curl --silent --verbose --show-error http://localhost:9090/ngsi-ld/v1/entities/urn:test-entity/attrs --header 'content-type: application/json' --request PATCH --data @- <<'JSON'
 {
@@ -185,6 +185,23 @@ and check the entities in QuantumLeap:
 ``` shell
 task quantumleap:entities:get
 ```
+
+Check the health endpoints using the credentials created in step 1:
+
+``` shell
+task data-vehicles:check-health USERNAME=health PASSWORD=an-apple-a-day-…
+```
+
+## Grafana
+
+Run
+
+``` shell
+task --dir grafana/plugins update
+```
+
+to update all (currently just one, [NGSI-LD Grafana datasource
+plugin](https://github.com/bfi-de/ngsild-grafana-datasource)) Grafana plugins.
 
 ## Development
 

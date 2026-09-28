@@ -33,3 +33,5 @@ services:
     platform: "linux/amd64"
     # https://stackoverflow.com/a/58806511
     command: ["postgres", "-c", "log_statement=all"]
+    volumes:
+      - .docker/data/scorpio/db:/var/lib/postgresql/data
