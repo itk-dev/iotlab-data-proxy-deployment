@@ -6,19 +6,55 @@ vars:
   COMPOSE_ENV_FILE: grafana/.env
   COMPOSE_FILE: grafana/docker-compose.yaml
 
+  GRAFANA_DB_PATH: .docker/data/grafana/grafana.db
   PLUGINS_DIR: grafana/plugins
   NGSILD_GRAFANA_DATASOURCE_VERSION: 1.2.2
 
 tasks:
+  start:
+    desc: Start all Grafana containers
+    preconditions:
+      - sh: test -f {{.GRAFANA_DB_PATH}}
+        msg: If seems that {{.GRAFANA_DB_PATH}} is not a file.
+    cmds:
+      - task: compose
+        vars:
+          TASK_ARGS: pull
+      - task: compose
+        vars:
+          TASK_ARGS: up --detach --wait
+
+  stop:
+    desc: Stop all Grafana containers
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: stop
+
+  down:
+    desc: Stop and remove all Grafana containers
+    prompt: Really stop and remove all Grafana containers?
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: down --volumes
+
+  cli:
+    desc: Run Grafana CLI command (https://grafana.com/docs/grafana/latest/administration/cli/)
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: exec grafana grafana cli
+
   reset-database:
     desc: Reset Grafana database.
-    prompt: Really?
+    prompt: Really reset Grafana database?
     cmds:
       # Remove volume with Grafana Sqlite database
       - docker run --rm --volume $PWD:/app itkdev/php8.5-fpm:alpine sed --in-place '/# Cf\. environment variable GF_PATHS_DATA/{n;d;}' {{.COMPOSE_FILE}}
       # Remove any existing database
       - mkdir -p .docker/data/grafana/
-      - rm -fr .docker/data/grafana/grafana.db || true
+      - rm -fr {{.GRAFANA_DB_PATH}} || true
       # Start Grafana and let it create the default database
       - task: compose
         vars:
@@ -26,9 +62,11 @@ tasks:
       # Copy the database out from the Grafana service
       - task: compose
         vars:
-          TASK_ARGS: cp grafana:/var/lib/grafana/grafana.db .docker/data/grafana/grafana.db
+          TASK_ARGS: cp grafana:/var/lib/grafana/grafana.db {{.GRAFANA_DB_PATH}}
       # Reinsert volume with Grafana Sqlite database
-      - docker run --rm --volume $PWD:/app itkdev/php8.5-fpm:alpine sed --in-place '/# Cf\. environment variable GF_PATHS_DATA/a \      - ./.docker/data/grafana/grafana.db:/var/lib/grafana/grafana.db' {{.COMPOSE_FILE}}
+      - docker run --rm --volume $PWD:/app itkdev/php8.5-fpm:alpine sed --in-place '/# Cf\. environment variable GF_PATHS_DATA/a \      - ./{{.GRAFANA_DB_PATH}}:/var/lib/grafana/grafana.db' {{.COMPOSE_FILE}}
+      # Show file info
+      - file {{.GRAFANA_DB_PATH}}
 
   plugins:update:
     desc: Update all plugins
@@ -37,7 +75,7 @@ tasks:
       - |
         curl --location --silent https://github.com/bfi-de/ngsild-grafana-datasource/releases/download/v{{.NGSILD_GRAFANA_DATASOURCE_VERSION}}/ngsild-grafana-datasource-{{.NGSILD_GRAFANA_DATASOURCE_VERSION}}.tgz \
           --output {{.PLUGINS_DIR}}/ngsild-grafana-datasource.tgz
-      - tar xvf {{.PLUGINS_DIR}}/ngsild-grafana-datasource.tgz
+      - tar --directory {{.PLUGINS_DIR}} --extract --verbose --file {{.PLUGINS_DIR}}/ngsild-grafana-datasource.tgz
 
   # Helper task
   compose:

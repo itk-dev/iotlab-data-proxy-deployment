@@ -29,10 +29,13 @@ vars:
 tasks:
   start:
     desc: Start all Scorpio containers
-    cmd:
-      task: compose
-      vars:
-        TASK_ARGS: up --detach --wait
+    cmds:
+      - task: compose
+        vars:
+          TASK_ARGS: pull
+      - task: compose
+        vars:
+          TASK_ARGS: up --detach --wait
 
   stop:
     desc: Stop all Scorpio containers
@@ -43,11 +46,11 @@ tasks:
 
   down:
     desc: Stop and remove all Scorpio containers
-    prompt: Really?
+    prompt: Really stop and remove all Scorpio containers?
     cmd:
       task: compose
       vars:
-        TASK_ARGS: stop
+        TASK_ARGS: down --volumes
 
   quantumleap:subscription:create:
     desc: Create subscription to send all data to QuantumLeap

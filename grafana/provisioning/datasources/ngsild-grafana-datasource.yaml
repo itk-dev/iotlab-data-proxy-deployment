@@ -8,9 +8,9 @@ datasources:
     typeName: "NGSI-LD datasource"
     access: "proxy"
     url: "http://scorpio:9090"
-    basicAuth: false,
-    isDefault: false,
+    basicAuth: false
+    isDefault: false
     jsonData:
-      pdcInjected: false,
+      pdcInjected: false
       timeseriesUrl: "http://scorpio:9090/ngsi-ld/v1"
     readOnly: true

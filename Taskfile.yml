@@ -24,6 +24,14 @@ tasks:
     cmd: task --list --sort none
     silent: true
 
+  update:
+    desc: Update (pull) and (re)start all containers (cf. README.md)
+    cmds:
+      - task: data-vehicles:start
+      - task: site:update
+      - task: grafana:start
+      - task: compose:container:list-all
+
   data-vehicles:start:
     desc: Start data vehicles
     preconditions:
@@ -96,6 +104,9 @@ tasks:
       - task: quantumleap:compose
         vars:
           TASK_ARGS: ps --all
+      - task: grafana:compose
+        vars:
+          TASK_ARGS: ps --all
 
   coding-standards:apply:
     desc: 'Apply coding standards'
@@ -157,6 +168,7 @@ tasks:
     cmds:
       - task: scorpio:down
       - task: quantumleap:down
+      - task: grafana:down
       - task: compose
         vars:
           TASK_ARGS: down

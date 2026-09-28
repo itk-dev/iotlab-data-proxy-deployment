@@ -2,14 +2,15 @@
 
 ITK Dev deployment for the [IoTLab Data proxy](https://github.com/ITKTechLab/iotlab-data-proxy).
 
-The setup consists of three docker compose setups:
+The setup consists of four docker compose setups:
 
 1. The main (Symfony) app with nginx (<https://iotlab-data-proxy-deployment.local.itkdev.dk/>)
-2. A Scorpio broker
-3. A QuantumLeap instance
+2. A [Scorpio](https://scorpio.readthedocs.io/) broker
+3. A [QuantumLeap](https://quantumleap.readthedocs.io/) instance
+4. A [Grafana](https://grafana.com/) instance
 
 nginx is used as a frontend to the app and proxies requests to the two data vehichles, Scorpio and QuantumLeap. A shared
-docker network, `iotlab-data-proxy-data-vehicle`, is used to connect nginx to the actual data vehichles.
+docker network, `iotlab-data-proxy-data-vehicle`, is used to connect nginx to the data vehichles.
 
 In addition, a Grafana setup is also included (<https://grafana.iotlab-data-proxy-deployment.local.itkdev.dk/>).
 
@@ -74,8 +75,9 @@ Health endpoints in the data vehicles are using basic auth rather that using the
 
 ## Installation
 
-This section shows all steps needed to install and update the setup, but a Taskfile is provided to make it easier to
-perform the steps. Run `task` to see the list of tasks.
+This section shows all steps needed to install the setup. A Taskfile is provided to make it easier to perform some of
+the steps. Run `task` to see the list of tasks and add `--dry` to a task invokation to see what is actually done (e.g.
+`task data-vehicles:start --dry`).
 
 1. Create `.docker/nginx.htpasswd` with username and password for data vehicle health endpoints, e.g.
 
@@ -83,40 +85,58 @@ perform the steps. Run `task` to see the list of tasks.
    htpasswd -cb .docker/nginx.htpasswd health an-apple-a-day-…
    ```
 
-3. Start data vehicles:
+2. Start data vehicles:
 
    ``` shell
    task data-vehicles:start
    ```
 
-4. Create empty database for Grafana:
-
-   ``` shell
-   task grafana:reset-database --yes
-   ```
-
-5. Start the app:
+3. Start the app:
 
    ``` shell
    task site:update
    ```
 
-6. Create an app admin user and sign in:
+4. Create an app admin user and sign in:
 
    ``` shell
    docker compose exec phpfpm php bin/console app:user:create admin@example.localhost --role ROLE_ADMIN
    docker compose exec phpfpm php bin/console app:user:login admin@example.localhost
    ```
 
+### Grafana
+
 > [!CAUTION]
 > Special care must be taken to create the SQLite database for Grafana due to how Docker Composer volumes work. Run
 >
->   ``` shell
->   task grafana:reset-database --yes
+> ``` shell
+> task grafana:reset-database --yes
 >   ```
+>
 > to create (reset) the Grafana database.
 >
-> Sign in to Grafana (<https://grafana.iotlab-data-proxy-deployment.local.itkdev.dk/>) with the default username and password (cf. [Sign in to Grafana](https://grafana.com/docs/grafana/latest/setup-grafana/sign-in-to-grafana/#sign-in-to-grafana))
+> After resetting the database, an admin user can sign in to Grafana
+> (<https://grafana.iotlab-data-proxy-deployment.local.itkdev.dk/>) with the default username and password and reset the
+> password (cf. [Sign in to
+> Grafana](https://grafana.com/docs/grafana/latest/setup-grafana/sign-in-to-grafana/#sign-in-to-grafana))
+
+1. Reset the Grafana database:
+
+   ``` shell
+   task grafana:reset-database --yes
+   ```
+
+2. Start Grafana:
+
+   ``` shell
+   task grafana:start
+   ```
+
+3. Reset the Grafana admin password:
+
+   ``` shell
+   task grafana:cli -- admin reset-admin-password --password-from-stdin
+   ```
 
 ## Tying it all together
 
@@ -186,10 +206,18 @@ and check the entities in QuantumLeap:
 task quantumleap:entities:get
 ```
 
-Check the health endpoints using the credentials created in step 1:
+Check the health endpoints using the credentials created in [Installation, step 1](#installation):
 
 ``` shell
 task data-vehicles:check-health USERNAME=health PASSWORD=an-apple-a-day-…
+```
+
+## Updating
+
+After everything has been installed (and tested to work), updating everything can conveniently be done by running
+
+``` shell
+task update
 ```
 
 ## Grafana
