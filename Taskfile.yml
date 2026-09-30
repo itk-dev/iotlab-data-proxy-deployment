@@ -66,10 +66,8 @@ tasks:
   data-vehicles:create-network:
     internal: true
     desc: Create docker network ({{.DOCKER_DATA_VEHICLE_NETWORK}}) for data vehicles
-    cmd: |
-      if [ ! docker network inspect {{.DOCKER_DATA_VEHICLE_NETWORK}} > /dev/null 2>&1 ]; then
-        docker network create {{.DOCKER_DATA_VEHICLE_NETWORK}}
-      fi
+    # Don't fail is network already exists
+    cmd: docker network create {{.DOCKER_DATA_VEHICLE_NETWORK}} || true
 
   site:install:
     desc: Install app from scratch
