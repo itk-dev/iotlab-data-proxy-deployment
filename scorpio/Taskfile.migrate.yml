@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: "3"
+
+# vars:
+#   DOCKER_COMPOSE: '{{.TASK_DOCKER_COMPOSE | default "docker compose"}}'
+
+tasks:
+  database:reset:
+    desc: Reset the Scorpio database
+    prompt: This will remove all your data. Continue?
+    cmds:
+      - task: compose
+        vars:
+          TASK_ARGS: down --volumes
+      - |
+        echo "Waiting a while for things to fall into place …"
+        sleep 2
+      # Remove all database files and make sure the mounted folder exists
+      - rm -fr .docker/data/scorpio/db/
+      - mkdir -p .docker/data/scorpio/db/
+      # Start Scorpio and its database service to run migrations
+      - task: compose
+        vars:
+          TASK_ARGS: up --wait --detach
+      - task: compose
+        vars:
+          TASK_ARGS: stop scorpio
+
+  # https://stackoverflow.com/questions/37038193/exclude-table-during-pg-restore
+  database:restore:
+    desc: "Restore all data save the temporalentityattrinstance table"
+    deps: [database:reset]
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: exec --no-TTY scorpio-db bash -c 'pg_restore --dbname "$POSTGRES_DB" --username "$POSTGRES_USER" --verbose --use-list <(pg_restore --list /dumps/scorpio-tenant-aarhus-kommune-db-full.dump | grep -v " TABLE DATA public temporalentityattrinstance ") /dumps/scorpio-tenant-aarhus-kommune-db-full.dump'
+
+  database:show-tables:
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: exec --no-TTY scorpio-db bash -c 'psql --dbname "$POSTGRES_DB" --username "$POSTGRES_USER" --file /dumps/show-tables.sql'
+
+  # Helper task
+  compose:
+    internal: true
+    # Run parent compose task with an additonal compose file.
+    cmd:
+      task: :compose
+      vars:
+        TASK_ARGS: --file scorpio/docker-compose.migrate.yml {{.TASK_ARGS}}

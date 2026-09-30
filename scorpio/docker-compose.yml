@@ -15,6 +15,9 @@ services:
       # Ships as 1000, which is below the number of entities a single
       # data set already publishes. Keep at or above APP_BROKER_MAX_RESULTS.
       - SCORPIO_ENTITY_MAX_LIMIT=10000
+      - SCORPIO_POSTGRES_USERNAME=${SCORPIO_POSTGRES_USERNAME:?}
+      - SCORPIO_POSTGRES_PASSWORD=${SCORPIO_POSTGRES_PASSWORD:?}
+      - SCORPIO_POSTGRES_DATABASE_NAME=${SCORPIO_POSTGRES_DATABASE_NAME:?}
     depends_on:
       - "scorpio-db"
     networks:
@@ -23,15 +26,18 @@ services:
     platform: "linux/amd64"
 
   scorpio-db:
-    image: postgis/postgis
+    image: postgis/postgis:${SCORPIO_POSTGIS_VERSION:?}
     environment:
-      - POSTGRES_USER=ngb
-      - POSTGRES_PASSWORD=ngb
-      - POSTGRES_DB=ngb
+      - POSTGRES_USER=${SCORPIO_POSTGRES_USERNAME:?}
+      - POSTGRES_PASSWORD=${SCORPIO_POSTGRES_PASSWORD:?}
+      - POSTGRES_DB=${SCORPIO_POSTGRES_DATABASE_NAME:?}
     networks:
       - scorpio
     platform: "linux/amd64"
     # https://stackoverflow.com/a/58806511
     command: ["postgres", "-c", "log_statement=all"]
     volumes:
-      - .docker/data/scorpio/db:/var/lib/postgresql/data
+      # https://github.com/docker-library/postgres/issues/37
+      - .docker/data/scorpio/db:/var/lib/postgresql
+      # We need to the dumps as files in the caontainer to perform the exclude table data trick
+      - ./dumps:/dumps

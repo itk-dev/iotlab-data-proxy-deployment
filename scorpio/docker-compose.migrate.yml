@@ -1,0 +1,5 @@
+services:
+  scorpio-db:
+    volumes:
+      # We need to the dumps as files in the caontainer to perform the exclude table data trick
+      - ./scorpio/dumps:/dumps

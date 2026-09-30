@@ -2,6 +2,11 @@
 
 version: '3'
 
+# @todo Remove when data has been migrated
+includes:
+  migrate:
+    taskfile: ./Taskfile.migrate.yml
+
 vars:
   COMPOSE_ENV_FILE: scorpio/.env
   COMPOSE_FILE: scorpio/docker-compose.yml
