@@ -2,6 +2,11 @@
 
 version: '3'
 
+# @todo Remove when data has been migrated
+includes:
+  migrate:
+    taskfile: ./Taskfile.migrate.yml
+
 vars:
   SUBSCRIPTION_ID: 'urn:internal:send-all-data-to-quantumleap'
   CREATE_SUBSCRIPTION_PAYLOAD: |

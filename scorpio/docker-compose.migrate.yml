@@ -1,0 +1,13 @@
+services:
+  scorpio:
+    healthcheck:
+      # Wait for the API to be ready. If the API sends a valid response, we assume that all tables are created.
+      test: ["CMD", "curl", "--fail", "http://localhost:9090/ngsi-ld/v1/types"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+  scorpio-db:
+    volumes:
+      # We need to the dumps as files in the container to perform the "exclude table data" trick
+      - ../scorpio/dumps:/dumps
