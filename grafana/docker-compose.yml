@@ -34,9 +34,8 @@ services:
       # https://grafana.com/docs/grafana/latest/setup-grafana/configure-docker/
       #- ./grafana/grafana.ini://etc/grafana/grafana.ini
       # https://grafana.com/docs/grafana/latest/setup-grafana/configure-grafana/
-      - ./grafana/provisioning:/etc/grafana/provisioning
-      - ./grafana/provisioning:/etc/grafana/provisioning
+      - ../grafana/provisioning:/etc/grafana/provisioning
       # https://github.com/bfi-de/ngsild-grafana-datasource/blob/main/README.md
-      - ./grafana/plugins/ngsild-grafana-datasource:/var/lib/grafana/plugins/ngsild-grafana-datasource:ro
+      - ../grafana/plugins/ngsild-grafana-datasource:/var/lib/grafana/plugins/ngsild-grafana-datasource:ro
       # Cf. environment variable GF_PATHS_DATA
-      - ./.docker/data/grafana/grafana.db:/var/lib/grafana/grafana.db
+      - ../.docker/data/grafana/grafana.db:/var/lib/grafana/grafana.db

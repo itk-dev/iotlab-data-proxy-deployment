@@ -5,10 +5,19 @@ version: '3'
 includes:
   scorpio:
     taskfile: ./scorpio
+    dir: scorpio
+    vars:
+      COMPOSE_PROJCET_NAME: iotlab-data-proxy-deployment-scorpio
   quantumleap:
     taskfile: ./quantumleap
+    dir: quantumleap
+    vars:
+      COMPOSE_PROJCET_NAME: iotlab-data-proxy-deployment-quantumleap
   grafana:
     taskfile: ./grafana
+    dir: grafana
+    vars:
+      COMPOSE_PROJCET_NAME: iotlab-data-proxy-deployment-grafana
 
 # https://taskfile.dev/usage/#env-files
 dotenv: ['.env.local']
@@ -148,18 +157,6 @@ tasks:
         vars:
           TASK_ARGS: run --rm prettier '**/*.{yml,yaml}' --check
 
-  # Helper tasks
-  compose:
-    internal: true
-    cmd: '{{.DOCKER_COMPOSE}} {{.TASK_ARGS}} {{.CLI_ARGS}}'
-
-  console:
-    desc: Run Symfony console command, e.g. `task {{.TASK}} -- app:user:login …`
-    cmd:
-      task: compose
-      vars:
-        TASK_ARGS: exec phpfpm php bin/console {{.TASK_ARGS}}
-
   tear-down:
     desc: Down all containers and remove all data
     prompt: This will remove all your data. Continue?
@@ -176,3 +173,15 @@ tasks:
           - scorpio
           - timescale
         cmd: rm -fr .docker/data/{{.ITEM}}
+
+  # Helper tasks
+  compose:
+    desc: Run App compose command, e.g. `task {{.TASK}} -- ps`
+    cmd: '{{.DOCKER_COMPOSE}} {{.TASK_ARGS}} {{.CLI_ARGS}}'
+
+  console:
+    desc: Run Symfony console command, e.g. `task {{.TASK}} -- app:user:login …`
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: exec phpfpm php bin/console {{.TASK_ARGS}}

@@ -14,44 +14,7 @@ docker network, `iotlab-data-proxy-data-vehicle`, is used to connect nginx to th
 
 In addition, a Grafana setup is also included (<https://grafana.iotlab-data-proxy-deployment.local.itkdev.dk/>).
 
-``` mermaid
-architecture-beta
-    group app[App]
-
-    service app_db[Database] in app
-    service app_symfony[Symfony] in app
-    service app_nginx(internet)[nginx] in app
-
-    app_nginx:L -- R:app_symfony
-    app_symfony:T -- B:app_db
-
-    group scorpio[Scorpio]
-
-    service scorpio_scorpio[Scorpio] in scorpio
-    service scorpio_db[PostGIS] in scorpio
-
-    scorpio_scorpio:B -- T:scorpio_db
-
-    group quantumleap[QuantumLeap]
-
-    service quantumleap_quantumleap[QuantumLeap] in quantumleap
-    service quantumleap_redis[Redis] in quantumleap
-    service quantumleap_timescale[Timescale] in quantumleap
-
-    quantumleap_quantumleap:L -- R:quantumleap_redis
-    quantumleap_quantumleap:L -- R:quantumleap_timescale
-
-    app_nginx:B <--> T:quantumleap_quantumleap
-    app_nginx:R <--> L:scorpio_scorpio
-
-    group grafana[Grafana]
-
-    service grafana_grafana[Grafana] in grafana
-
-    app_nginx:T <--> B:grafana_grafana
-```
-
-All data for data vehichles and Grafana is stored in the `.docker/data` folder.
+See [Docker compose overview](#docker-compose-overview) for more details on the docker compose setup.
 
 ## Data vehicles
 
@@ -79,25 +42,31 @@ This section shows all steps needed to install the setup. A Taskfile is provided
 the steps. Run `task` to see the list of tasks and add `--dry` to a task invokation to see what is actually done (e.g.
 `task data-vehicles:start --dry`).
 
-1. Create `.docker/nginx.htpasswd` with username and password for data vehicle health endpoints, e.g.
+1. Copy `.env.example` to `.env` and edit as needed:
+
+   ``` shell
+   cp --interactive .env.example .env
+   ```
+
+2. Create `.docker/nginx.htpasswd` with username and password for data vehicle health endpoints, e.g.
 
    ``` shell
    htpasswd -cb .docker/nginx.htpasswd health an-apple-a-day-…
    ```
 
-2. Start data vehicles:
+3. Start data vehicles:
 
    ``` shell
    task data-vehicles:start
    ```
 
-3. Start the app:
+4. Start the app:
 
    ``` shell
    task site:update
    ```
 
-4. Create an app admin user and sign in:
+5. Create an app admin user and sign in:
 
    ``` shell
    docker compose exec phpfpm php bin/console app:user:create admin@example.localhost --role ROLE_ADMIN
@@ -110,7 +79,7 @@ the steps. Run `task` to see the list of tasks and add `--dry` to a task invokat
 > Special care must be taken to create the SQLite database for Grafana due to how Docker Composer volumes work. Run
 >
 > ``` shell
-> task grafana:reset-database --yes
+> task grafana:database:reset --yes
 >   ```
 >
 > to create (reset) the Grafana database.
@@ -123,7 +92,7 @@ the steps. Run `task` to see the list of tasks and add `--dry` to a task invokat
 1. Reset the Grafana database:
 
    ``` shell
-   task grafana:reset-database --yes
+   task grafana:database:reset --yes
    ```
 
 2. Start Grafana:
@@ -230,3 +199,73 @@ task --dir grafana/plugins update
 
 to update all (currently just one, [NGSI-LD Grafana datasource
 plugin](https://github.com/bfi-de/ngsild-grafana-datasource)) Grafana plugins.
+
+## Docker compose overview
+
+When everything is running, four docker compose projects are alive:
+
+|             | Project name                             | Compose file                                                       |
+|-------------|------------------------------------------|--------------------------------------------------------------------|
+| App         | iotlab-data-proxy-deployment             | [`docker-compose.yml`](docker-compose.yml)                         |
+| Scorpio     | iotlab-data-proxy-deployment-scorpio     | [`scorpio/docker-compose.yml`](scorpio/docker-compose.yml)         |
+| QuantumLeap | iotlab-data-proxy-deployment-quantumleap | [`quantumleap/docker-compose.yml`](quantumleap/docker-compose.yml) |
+| Grafana     | iotlab-data-proxy-deployment-grafana     | [`grafana/docker-compose.yml`](grafana/docker-compose.yml)         |
+
+For convenience, we have tasks to run compose commands for all four parts:
+
+``` shell
+* task compose:             Run App compose command, e.g. `task compose -- ps`
+* task quantumleap:compose: Run QuantumLeap compose command, e.g. `task quantumleap:compose -- ps`
+* task scorpio:compose:     Run Scorpio compose command, e.g. `task scorpio:compose -- ps`
+* task grafana:compose:     Run Grafana compose command, e.g. `task grafana:compose -- ps`
+```
+
+but for everyday work, "start" and "stop" tasks will be enough:
+
+``` shell
+* quantumleap:start:                             Start all QuantumLeap containers
+* quantumleap:stop:                              Stop all QuantumLeap containers
+* scorpio:start:                                 Start all Scorpio containers
+* scorpio:stop:                                  Stop all Scorpio containers
+* grafana:start:                                 Start all Grafana containers
+* grafana:stop:                                  Stop all Grafana containers
+```
+
+``` mermaid
+architecture-beta
+    group app[App]
+
+    service app_db[Database] in app
+    service app_symfony[Symfony] in app
+    service app_nginx(internet)[nginx] in app
+
+    app_nginx:L -- R:app_symfony
+    app_symfony:T -- B:app_db
+
+    group scorpio[Scorpio]
+
+    service scorpio_scorpio[Scorpio] in scorpio
+    service scorpio_db[PostGIS] in scorpio
+
+    scorpio_scorpio:B -- T:scorpio_db
+
+    group quantumleap[QuantumLeap]
+
+    service quantumleap_quantumleap[QuantumLeap] in quantumleap
+    service quantumleap_redis[Redis] in quantumleap
+    service quantumleap_timescale[Timescale] in quantumleap
+
+    quantumleap_quantumleap:L -- R:quantumleap_redis
+    quantumleap_quantumleap:L -- R:quantumleap_timescale
+
+    app_nginx:B <--> T:quantumleap_quantumleap
+    app_nginx:R <--> L:scorpio_scorpio
+
+    group grafana[Grafana]
+
+    service grafana_grafana[Grafana] in grafana
+
+    app_nginx:T <--> B:grafana_grafana
+```
+
+All data for data vehichles and Grafana is stored in the `.docker/data` folder.

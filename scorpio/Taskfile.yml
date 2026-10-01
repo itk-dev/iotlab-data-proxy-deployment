@@ -3,9 +3,6 @@
 version: '3'
 
 vars:
-  COMPOSE_ENV_FILE: scorpio/.env
-  COMPOSE_FILE: scorpio/docker-compose.yml
-
   SUBSCRIPTION_ID: 'urn:internal:send-all-data-to-quantumleap'
   CREATE_SUBSCRIPTION_PAYLOAD: |
     {
@@ -85,11 +82,11 @@ tasks:
         TASK_ARGS: |
           exec scorpio curl --silent --show-error http://localhost:9090/ngsi-ld/v1/entities --get --data 'type=*'
 
-  # Helper task
+  # Helper tasks
   compose:
-    # internal: true
+    desc: Run Scorpio compose command, e.g. `task {{.TASK}} -- ps`
     cmd:
       # Run the parent "compose" task
       task: :compose
       vars:
-        TASK_ARGS: --env-file {{.COMPOSE_ENV_FILE}} --file {{.COMPOSE_FILE}} --project-directory . {{.TASK_ARGS}}
+        TASK_ARGS: --env-file {{.TASKFILE_DIR}}/../.env --project-name {{.COMPOSE_PROJCET_NAME}} --project-directory {{.TASKFILE_DIR}} {{.TASK_ARGS}}

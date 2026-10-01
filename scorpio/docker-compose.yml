@@ -12,9 +12,9 @@ services:
     environment:
       - HTTP_EXPOSE=9090:9999
       - DBHOST=scorpio-db
-      # Ships as 1000, which is below the number of entities a single
-      # data set already publishes. Keep at or above APP_BROKER_MAX_RESULTS.
-      - SCORPIO_ENTITY_MAX_LIMIT=10000
+      - SCORPIO_POSTGRES_USERNAME=${SCORPIO_POSTGRES_USERNAME:?}
+      - SCORPIO_POSTGRES_PASSWORD=${SCORPIO_POSTGRES_PASSWORD:?}
+      - SCORPIO_POSTGRES_DATABASE_NAME=${SCORPIO_POSTGRES_DATABASE:?}
     depends_on:
       - "scorpio-db"
     networks:
@@ -25,13 +25,13 @@ services:
   scorpio-db:
     image: postgis/postgis
     environment:
-      - POSTGRES_USER=ngb
-      - POSTGRES_PASSWORD=ngb
-      - POSTGRES_DB=ngb
+      - POSTGRES_USER=${SCORPIO_POSTGRES_USERNAME:?}
+      - POSTGRES_PASSWORD=${SCORPIO_POSTGRES_PASSWORD:?}
+      - POSTGRES_DB=${SCORPIO_POSTGRES_DATABASE:?}
     networks:
       - scorpio
     platform: "linux/amd64"
     # https://stackoverflow.com/a/58806511
     command: ["postgres", "-c", "log_statement=all"]
     volumes:
-      - .docker/data/scorpio/db:/var/lib/postgresql/data
+      - ../.docker/data/scorpio/db:/var/lib/postgresql/data

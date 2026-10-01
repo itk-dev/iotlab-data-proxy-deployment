@@ -2,10 +2,6 @@
 
 version: '3'
 
-vars:
-  COMPOSE_ENV_FILE: quantumleap/.env
-  COMPOSE_FILE: quantumleap/docker-compose.yml
-
 tasks:
   start:
     desc: Start all QuantumLeap containers
@@ -39,11 +35,11 @@ tasks:
       vars:
         TASK_ARGS: exec quantumleap curl http://localhost:8668/v2/entities
 
-  # Helper task
+  # Helper tasks
   compose:
-    # internal: true
+    desc: Run QuantumLeap compose command, e.g. `task {{.TASK}} -- ps`
     cmd:
       # Run the parent "compose" task
       task: :compose
       vars:
-        TASK_ARGS: --env-file {{.COMPOSE_ENV_FILE}} --file {{.COMPOSE_FILE}} --project-directory . {{.TASK_ARGS}}
+        TASK_ARGS: --env-file {{.TASKFILE_DIR}}/../.env --project-name {{.COMPOSE_PROJCET_NAME}} --project-directory {{.TASKFILE_DIR}} {{.TASK_ARGS}}
