@@ -41,5 +41,9 @@ jobs:
         run: |
           docker network create frontend
 
+      - name: Create default environment
+        run: |
+          cp .env.example .env
+
       - run: |
           docker compose run --rm markdownlint markdownlint '**/*.md'
