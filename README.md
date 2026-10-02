@@ -268,4 +268,4 @@ architecture-beta
     app_nginx:T <--> B:grafana_grafana
 ```
 
-All data for data vehichles and Grafana is stored in the `.docker/data` folder.
+All data for data vehicles and Grafana is stored in the `.docker/data` folder.
