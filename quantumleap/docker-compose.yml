@@ -9,7 +9,8 @@ services:
   quantumleap:
     image: orchestracities/quantumleap:${QL_VERSION:-latest}
     environment:
-      LOGLEVEL: DEBUG
+      # https://quantumleap.readthedocs.io/en/latest/admin/configuration/
+      LOGLEVEL: ${QUANTUMLEAP_LOGLEVEL:-ERROR}
       POSTGRES_HOST: quantumleap-timescale
       POSTGRES_PORT: "5432"
       POSTGRES_DB_NAME: ${QUANTUMLEAP_POSTGRES_DATABASE:?}
