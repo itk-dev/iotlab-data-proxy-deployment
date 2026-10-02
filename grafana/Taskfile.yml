@@ -9,6 +9,17 @@ vars:
   NGSILD_GRAFANA_DATASOURCE_VERSION: 1.2.2
 
 tasks:
+  check:
+    desc: Check that Grafana database (SQlite file) exists.
+    preconditions:
+      - sh: test -f {{.GRAFANA_DB_PATH}}
+        msg: |
+          Cannot read file {{.GRAFANA_DB_PATH}}. Run
+
+            task grafana:database:reset
+
+          to create (or recreate) it.
+
   start:
     desc: Start all Grafana containers
     preconditions:
@@ -54,13 +65,9 @@ tasks:
       - mkdir -p $(dirname "{{.GRAFANA_DB_PATH}}")
       - rm -fr {{.GRAFANA_DB_PATH}} || true
       # Start Grafana and let it create the default database
-      - task: compose
-        vars:
-          TASK_ARGS: up --detach --wait grafana
+      - COMPOSE_DOMAIN=temp docker compose up --detach --wait grafana
       # Copy the database out from the Grafana service
-      - task: compose
-        vars:
-          TASK_ARGS: cp grafana:/var/lib/grafana/grafana.db {{.TASKFILE_DIR}}/{{.GRAFANA_DB_PATH}}
+      - COMPOSE_DOMAIN=temp docker compose cp grafana:/var/lib/grafana/grafana.db {{.TASKFILE_DIR}}/{{.GRAFANA_DB_PATH}}
       # Reinsert volume with Grafana Sqlite database
       - docker run --rm --volume $PWD:/app itkdev/php8.5-fpm:alpine sed --in-place '/# Cf\. environment variable GF_PATHS_DATA/a \      - {{.GRAFANA_DB_PATH}}:/var/lib/grafana/grafana.db' {{.COMPOSE_FILE}}
       # Show file info

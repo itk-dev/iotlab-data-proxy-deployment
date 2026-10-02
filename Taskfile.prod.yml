@@ -1,0 +1,66 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: "3"
+
+vars:
+  DOCKER_COMPOSE_SERVER: '{{.TASK_DOCKER_COMPOSE_SERVER | default "itkdev-docker-compose-server"}}'
+  DIRS:
+    - .
+    - scorpio
+    - quantumleap
+    - grafana
+
+tasks:
+  start:
+    desc: Start prod setup
+    deps:
+      - check
+    cmd:
+      for:
+        var: DIRS
+      task: compose
+      vars:
+        DIR: "{{.ITEM}}"
+        TASK_ARGS: up --detach
+
+  stop:
+    desc: Stop prod setup
+    prompt: Really stop all prod containers?
+    cmd:
+      for:
+        var: DIRS
+      task: compose
+      vars:
+        DIR: "{{.ITEM}}"
+        TASK_ARGS: stop
+
+  restart:
+    desc: Restart prod setup
+    cmds:
+      - task: stop
+      - task: start
+
+  status:
+    desc: Show status for all prod containers
+    cmd:
+      for:
+        var: DIRS
+      task: compose
+      vars:
+        DIR: "{{.ITEM}}"
+        TASK_ARGS: ps
+
+  check:
+    desc: Check that server compose setup is ready, i.e. that `.env.docker.local` files are in place and that `{{.DOCKER_COMPOSE_SERVER}}` can succesfully run compose setups
+    cmds:
+      - for:
+          var: DIRS
+        task: compose
+        vars:
+          DIR: "{{.ITEM}}"
+          TASK_ARGS: config --quiet
+      - task: :check
+
+  compose:
+    internal: true
+    cmd: 'cd {{.DIR | default "."}} && {{.DOCKER_COMPOSE_SERVER}} {{.TASK_ARGS}}'

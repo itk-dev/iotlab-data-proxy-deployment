@@ -7,7 +7,8 @@ networks:
 
 services:
   scorpio:
-    image: scorpiobroker/all-in-one-runner:java-latest
+    # https://hub.docker.com/r/scorpiobroker/all-in-one-runner/tags
+    image: scorpiobroker/all-in-one-runner:${SCORPIO_VERSION:-java-latest}
     restart: "no"
     environment:
       - HTTP_EXPOSE=9090:9999

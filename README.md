@@ -2,6 +2,8 @@
 
 ITK Dev deployment for the [IoTLab Data proxy](https://github.com/ITKTechLab/iotlab-data-proxy).
 
+See [Production](#production) for details on the production setup.
+
 The setup consists of four docker compose setups:
 
 1. The main (Symfony) app with nginx (<https://iotlab-data-proxy-deployment.local.itkdev.dk/>)
@@ -269,3 +271,57 @@ architecture-beta
 ```
 
 All data for data vehicles and Grafana is stored in the `.docker/data` folder.
+
+## Production
+
+For production we use [`itkdev-docker-compose-server`](https://github.com/itk-devops/devops_itkdev-docker-server) and
+hence `docker-compose.server.yml` and `.env.docker.local` in all folders containing a docker compose setup, i.e. the
+following files are needed:
+
+``` text
+.
+├── .env.docker.local
+├── docker-compose.server.yml
+├── grafana
+│   ├── .env.docker.local
+│   └── docker-compose.server.yml
+├── quantumleap
+│   ├── .env.docker.local
+│   └── docker-compose.server.yml
+└── scorpio
+    ├── .env.docker.local
+    └── docker-compose.server.yml
+```
+
+Start by creating `.env.docker.local` containing something like
+
+``` dotenv
+COMPOSE_PROJECT_NAME=iotlab-data-proxy-deployment
+COMPOSE_SERVER_DOMAIN=iotlab-data-proxy-deploymenti.server.com
+```
+
+and then create the rest of the `.env.docker.local` files. The ones in `scorpio/` and `quantumleap/` must contain select
+environment variables from `.env.example`, and all three should define a unique value for `COMPOSE_PROJECT_NAME`.
+
+Run `task prod:check` to check that they are in place and that `itkdev-docker-server` can be run. Notice that
+`prod:check` also performs additional checks to ensure that everything is ready for production.
+
+After the initial configuration is defined, run
+
+``` shell
+task prod:start
+```
+
+to start all containers.
+
+Additional tasks can be used to manage the project on the server:
+
+``` text
+prod:check    -- Check that server compose setup is ready
+prod:restart  -- Restart prod setup
+prod:start    -- Start prod setup
+prod:status   -- Show status for all prod containers
+prod:stop     -- Stop prod setup
+```
+
+For more fine-grained control, run `itkdev-docker-server` directly.
