@@ -1,0 +1,187 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+includes:
+  scorpio:
+    taskfile: ./scorpio
+    dir: scorpio
+    vars:
+      COMPOSE_PROJCET_NAME: iotlab-data-proxy-deployment-scorpio
+  quantumleap:
+    taskfile: ./quantumleap
+    dir: quantumleap
+    vars:
+      COMPOSE_PROJCET_NAME: iotlab-data-proxy-deployment-quantumleap
+  grafana:
+    taskfile: ./grafana
+    dir: grafana
+    vars:
+      COMPOSE_PROJCET_NAME: iotlab-data-proxy-deployment-grafana
+
+# https://taskfile.dev/usage/#env-files
+dotenv: ['.env.local']
+
+vars:
+  DOCKER_COMPOSE: '{{.TASK_DOCKER_COMPOSE | default "docker compose"}}'
+  NGINX_HTPASSWD_PATH: .docker/nginx.htpasswd
+  # Must match the network name used in the compose files
+  DOCKER_DATA_VEHICLE_NETWORK: iotlab-data-proxy-data-vehicle
+
+tasks:
+  default:
+    cmd: task --list --sort none
+    silent: true
+
+  update:
+    desc: Update (pull) and (re)start all containers (cf. README.md)
+    cmds:
+      - task: data-vehicles:start
+      - task: site:update
+      - task: grafana:start
+      - task: compose:container:list-all
+
+  data-vehicles:start:
+    desc: Start data vehicles
+    preconditions:
+      - sh: test -f {{.NGINX_HTPASSWD_PATH}}
+        msg: |
+          htpasswd for data vehicle health endpoints not found. Run
+
+            htpasswd -c {{.NGINX_HTPASSWD_PATH}}
+
+          to create it.
+    deps:
+      - data-vehicles:create-network
+    cmds:
+      - task: scorpio:start
+      - task: quantumleap:start
+
+  data-vehicles:check-health:
+    desc: 'Send requests to data vehicle health endpoints. Usage: `task {{.TASK}} USERNAME=… PASSWORD=…`'
+    cmds:
+      - for:
+          - scorpio/q/health
+          - quantumleap/health
+          - quantumleap/version
+        task: compose
+        vars:
+          TASK_ARGS: exec phpfpm curl --user "{{.USERNAME}}:{{.PASSWORD}}" "http://nginx:8080/{{.ITEM}}"
+    requires:
+      vars:
+        - USERNAME
+        - PASSWORD
+
+  data-vehicles:create-network:
+    internal: true
+    desc: Create docker network ({{.DOCKER_DATA_VEHICLE_NETWORK}}) for data vehicles
+    # Don't fail is network already exists
+    cmd: docker network create {{.DOCKER_DATA_VEHICLE_NETWORK}} || true
+
+  site:install:
+    desc: Install app from scratch
+    prompt: Really? This will destroy all your data.
+    cmds:
+      - task: site:update
+
+  site:update:
+    desc: Pull and restart app docker services. Update Symfony app.
+    deps:
+      - data-vehicles:create-network
+    cmds:
+      - task: compose
+        vars:
+          TASK_ARGS: pull --ignore-pull-failures
+      - task: compose
+        vars:
+          TASK_ARGS: up --detach --remove-orphans --wait
+      - task: console
+        vars:
+          TASK_ARGS: doctrine:migrations:migrate --no-interaction
+
+  compose:container:list-all:
+    desc: List all containers (app and data vehicles)
+    cmds:
+      - task: compose
+        vars:
+          TASK_ARGS: ps --all
+      - task: scorpio:compose
+        vars:
+          TASK_ARGS: ps --all
+      - task: quantumleap:compose
+        vars:
+          TASK_ARGS: ps --all
+      - task: grafana:compose
+        vars:
+          TASK_ARGS: ps --all
+
+  coding-standards:apply:
+    desc: 'Apply coding standards'
+    cmds:
+      - task: coding-standards:markdown:apply
+      - task: coding-standards:yaml:apply
+
+  coding-standards:check:
+    desc: 'Apply coding standards'
+    cmds:
+      - task: coding-standards:markdown:check
+      - task: coding-standards:yaml:check
+
+  coding-standards:markdown:apply:
+    desc: 'Apply coding standards for Markdown'
+    cmds:
+      - task: compose
+        vars:
+          TASK_ARGS: run --rm markdownlint '**/*.md' --fix
+
+  coding-standards:markdown:check:
+    desc: 'Apply and check coding standards for Markdown'
+    cmds:
+      - task: coding-standards:markdown:apply
+      - task: compose
+        vars:
+          TASK_ARGS: run --rm markdownlint '**/*.md'
+
+  coding-standards:yaml:apply:
+    desc: 'Apply coding standards for YAML'
+    cmds:
+      - task: compose
+        vars:
+          TASK_ARGS: run --rm prettier '**/*.{yml,yaml}' --write
+
+  coding-standards:yaml:check:
+    desc: 'Apply and check coding standards for YAML'
+    cmds:
+      - task: coding-standards:yaml:apply
+      - task: compose
+        vars:
+          TASK_ARGS: run --rm prettier '**/*.{yml,yaml}' --check
+
+  tear-down:
+    desc: Down all containers and remove all data
+    prompt: This will remove all your data. Continue?
+    cmds:
+      - task: scorpio:down
+      - task: quantumleap:down
+      - task: grafana:down
+      - task: compose
+        vars:
+          TASK_ARGS: down
+      - for:
+          - grafana
+          - redis
+          - scorpio
+          - timescale
+        cmd: rm -fr .docker/data/{{.ITEM}}
+
+  # Helper tasks
+  compose:
+    desc: Run App compose command, e.g. `task {{.TASK}} -- ps`
+    cmd: '{{.DOCKER_COMPOSE}} {{.TASK_ARGS}} {{.CLI_ARGS}}'
+
+  console:
+    desc: Run Symfony console command, e.g. `task {{.TASK}} -- app:user:login …`
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: exec phpfpm php bin/console {{.TASK_ARGS}}

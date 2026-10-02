@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+tasks:
+  start:
+    desc: Start all QuantumLeap containers
+    cmds:
+      - task: compose
+        vars:
+          TASK_ARGS: pull
+      - task: compose
+        vars:
+          TASK_ARGS: up --detach --wait
+
+  stop:
+    desc: Stop all QuantumLeap containers
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: stop
+
+  down:
+    desc: Stop and remove all QuantumLeap containers
+    prompt: Really stop and remove all QuantumLeap containers?
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: down --volumes
+
+  entities:get:
+    desc: Get all entities
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: exec quantumleap curl http://localhost:8668/v2/entities
+
+  # Helper tasks
+  compose:
+    desc: Run QuantumLeap compose command, e.g. `task {{.TASK}} -- ps`
+    cmd:
+      # Run the parent "compose" task
+      task: :compose
+      vars:
+        TASK_ARGS: --env-file {{.TASKFILE_DIR}}/../.env --project-name {{.COMPOSE_PROJCET_NAME}} --project-directory {{.TASKFILE_DIR}} {{.TASK_ARGS}}

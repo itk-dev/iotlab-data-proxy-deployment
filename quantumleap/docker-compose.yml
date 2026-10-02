@@ -1,0 +1,58 @@
+# https://quantumleap.readthedocs.io/en/latest/admin/installing/
+
+networks:
+  iotlab-data-proxy-data-vehicle:
+    external: true
+  quantumleap:
+
+services:
+  quantumleap:
+    image: orchestracities/quantumleap:${QL_VERSION:-latest}
+    environment:
+      # https://quantumleap.readthedocs.io/en/latest/admin/configuration/
+      LOGLEVEL: ${QUANTUMLEAP_LOGLEVEL:-ERROR}
+      POSTGRES_HOST: quantumleap-timescale
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB_NAME: ${QUANTUMLEAP_POSTGRES_DATABASE:?}
+      POSTGRES_DB_USER: ${QUANTUMLEAP_POSTGRES_USERNAME:?}
+      POSTGRES_DB_PASS: ${QUANTUMLEAP_POSTGRES_PASSWORD:?}
+      POSTGRES_USE_SSL: false
+      REDIS_HOST: quantumleap-redis
+      REDIS_PORT: "6379"
+      USE_GEOCODING: true
+      # https://quantumleap.readthedocs.io/en/latest/admin/timescale/#using-the-timescale-back-end
+      # https://quantumleap.readthedocs.io/en/latest/admin/configuration/#database-selection-per-different-tenant
+      QL_CONFIG: /data/config/ql-config.yaml
+    volumes:
+      - ../quantumleap/ql-config.yaml:/data/config/ql-config.yaml
+    networks:
+      - iotlab-data-proxy-data-vehicle
+      - quantumleap
+    depends_on:
+      - quantumleap-redis
+      - quantumleap-timescale
+    platform: "linux/amd64"
+
+  quantumleap-redis:
+    image: redis:${REDIS_VERSION:-6.2.3}
+    volumes:
+      - ../.docker/data/quantumleap/redis:/data
+    networks:
+      - quantumleap
+
+  quantumleap-timescale:
+    image: timescale/timescaledb-ha:${TIMESCALE_VERSION:-pg17.9-ts2.25.2-oss}
+    volumes:
+      # https://www.w3tutorials.net/blog/how-to-create-user-database-in-script-for-docker-postgres/
+      - ../quantumleap/01-init.sql:/docker-entrypoint-initdb.d/01-init.sql
+      # https://github.com/timescale/timescaledb-docker-ha/blob/master/Dockerfile
+      - ../.docker/data/quantumleap/timescale:/home/postgres/pgdata/data
+    # Mount init script
+    environment:
+      - POSTGRES_USER=${QUANTUMLEAP_POSTGRES_USERNAME:?}
+      - POSTGRES_PASSWORD=${QUANTUMLEAP_POSTGRES_PASSWORD:?}
+      - POSTGRES_DB=${QUANTUMLEAP_POSTGRES_DATABASE:?}
+    networks:
+      # Grafana wants to connect to the database
+      - iotlab-data-proxy-data-vehicle
+      - quantumleap

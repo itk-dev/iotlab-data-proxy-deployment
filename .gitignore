@@ -1,0 +1,3 @@
+.docker/nginx.htpasswd
+.env
+*.local

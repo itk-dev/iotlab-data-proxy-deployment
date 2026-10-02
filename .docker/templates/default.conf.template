@@ -1,0 +1,163 @@
+server {
+    listen ${NGINX_PORT};
+    server_name localhost;
+
+    root ${NGINX_WEB_ROOT};
+
+    client_max_body_size ${NGINX_MAX_BODY_SIZE};
+
+    set_real_ip_from 172.16.0.0/16;
+    set_real_ip_from 192.168.39.0/24;
+    real_ip_recursive on;
+    real_ip_header X-Forwarded-For;
+
+    # https://vitepress.dev/guide/deploy#nginx
+    location /user-manual/ {
+        index index.html;
+
+        # content location
+        root /app/public;
+
+        # exact matches -> reverse clean urls -> folders -> not found
+        try_files $uri $uri.html $uri/ =404;
+
+        # non existent pages
+        error_page 404 /404.html;
+
+        # a folder without index.html raises 403 in this setup
+        error_page 403 /404.html;
+
+        # adjust caching headers
+        # files in the assets folder have hashes filenames
+        location ~* ^/assets/ {
+            expires 1y;
+            add_header Cache-Control "public, immutable";
+        }
+    }
+
+    location ~ /scorpio/(?<proxy_request_path>q/health) {
+        auth_basic "health";
+        auth_basic_user_file ${NGINX_HEALTH_AUTH_BASIC_USER_FILE};
+
+        # https://www.emmanuelgautier.com/blog/nginx-docker-dns-resolution
+        resolver 127.0.0.11;
+
+        # Proxy to Scorpio broker
+        proxy_pass http://${NGINX_SCORPIO}/$proxy_request_path;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location ~ /quantumleap/(?<proxy_request_path>health|version) {
+        auth_basic "health";
+        auth_basic_user_file ${NGINX_HEALTH_AUTH_BASIC_USER_FILE};
+
+        resolver 127.0.0.11;
+
+        # Proxy to QuantumLeap
+        proxy_pass http://${NGINX_QUANTUMLEAP}/$proxy_request_path;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Match /scorpio and /scorpio/«path»
+    location ~ /scorpio(?:/(?<proxy_request_path>.+))?$ {
+        # https://nginx.org/en/docs/http/ngx_http_auth_request_module.html
+        # https://docs.nginx.com/nginx/admin-guide/security-controls/configuring-subrequest-authentication/
+
+        auth_request /_auth;
+        # set $proxy_request_path $1;
+
+        # https://www.emmanuelgautier.com/blog/nginx-docker-dns-resolution
+        resolver 127.0.0.11;
+
+        # Proxy to Scorpio broker
+        proxy_pass http://${NGINX_SCORPIO}/$proxy_request_path;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Match /quantumleap and /quantumleap/«path»
+    location ~ /quantumleap(?:/(?<proxy_request_path>.+))?$ {
+        auth_request /_auth;
+        # set $proxy_request_path $1;
+
+        resolver 127.0.0.11;
+
+        # Proxy to QuantumLeap
+        proxy_pass http://${NGINX_QUANTUMLEAP}/$proxy_request_path;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /_auth {
+        include fastcgi_params;
+
+        # Pass the proxy request path on to the authentiation server.
+        fastcgi_param REQUEST_URI /auth/$proxy_request_path;
+
+        fastcgi_param HTTP_HOST $host;
+        fastcgi_param Content-Length "";
+        # authorization header is added by deault
+
+        # It doesn't work if we don't use "/index.php" here. Why?
+        fastcgi_param SCRIPT_FILENAME $realpath_root/index.php;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
+
+        # fastcgi_pass php-fpm;
+        fastcgi_pass ${NGINX_FPM_SERVICE};
+
+        internal;
+    }
+
+    location = /cron-metrics {
+        # Proxy to supercronic metrics
+        proxy_pass http://${NGINX_CRON_METRICS}/metrics;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location / {
+        # try to serve file directly, fallback to index.php
+        try_files $uri /index.php$is_args$args;
+    }
+
+    # Protect files and directories from prying eyes.
+    location ~* \.(engine|inc|install|make|module|profile|po|sh|.*sql|.tar|.gz|.bz2|theme|twig|tpl(\.php)?|xtmpl|yml)(~|\.sw[op]|\.bak|\.orig|\.save)?$|^(\.(?!well-known).*|Entries.*|Repository|Root|Tag|Template|composer\.(json|lock)|web\.config)$|^#.*#$|\.php(~|\.sw[op]|\.bak|\.orig|\.save)$ {
+        deny all;
+        return 404;
+    }
+
+    location ~ ^/index\.php(/|$) {
+        fastcgi_buffers 16 32k;
+        fastcgi_buffer_size 64k;
+        fastcgi_busy_buffers_size 64k;
+
+        fastcgi_pass ${NGINX_FPM_SERVICE};
+        fastcgi_split_path_info ^(.+\.php)(/.*)$;
+        include fastcgi_params;
+
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
+
+        internal;
+    }
+
+    location ~ \.php$ {
+        return 404;
+    }
+
+    # Send log message to files symlinked to stdout/stderr.
+    error_log /dev/stderr;
+    access_log /dev/stdout main;
+}

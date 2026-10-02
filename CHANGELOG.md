@@ -7,4 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+* [PR-1](https://github.com/itk-dev/iotlab-data-proxy-deployment/pull/1)
+  Added deployment setup
+
 [Unreleased]: https://github.com/itk-dev/iotlab-data-proxy-deployment

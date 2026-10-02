@@ -1,0 +1,92 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+vars:
+  SUBSCRIPTION_ID: 'urn:internal:send-all-data-to-quantumleap'
+  CREATE_SUBSCRIPTION_PAYLOAD: |
+    {
+      "type": "Subscription",
+      "id": "{{.SUBSCRIPTION_ID}}",
+      "description": "Send all data to QuantumLeap",
+      "entities": [
+        {
+          "type": "*"
+        }
+      ],
+      "notification": {
+        "endpoint": {
+          "uri": "http://quantumleap:8668/v2/notify",
+          "accept": "application/json"
+        }
+      },
+      "throttling": 5
+    }
+
+tasks:
+  start:
+    desc: Start all Scorpio containers
+    cmds:
+      - task: compose
+        vars:
+          TASK_ARGS: pull
+      - task: compose
+        vars:
+          TASK_ARGS: up --detach --wait
+
+  stop:
+    desc: Stop all Scorpio containers
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: stop
+
+  down:
+    desc: Stop and remove all Scorpio containers
+    prompt: Really stop and remove all Scorpio containers?
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: down --volumes
+
+  quantumleap:subscription:create:
+    desc: Create subscription to send all data to QuantumLeap
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: |
+          exec scorpio curl --silent --show-error http://localhost:9090/ngsi-ld/v1/subscriptions --header 'content-type: application/json' --data '{{.CREATE_SUBSCRIPTION_PAYLOAD}}'
+
+  quantumleap:subscription:delete:
+    desc: Delete subscription sending all data to QuantumLeap
+    prompt: Really?
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: |
+          exec scorpio curl --silent --show-error http://localhost:9090/ngsi-ld/v1/subscriptions/{{.SUBSCRIPTION_ID | urlquery }} --request DELETE
+
+  subscriptions:get:
+    desc: Get all subscriptions
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: |
+          exec scorpio curl --silent --show-error http://localhost:9090/ngsi-ld/v1/subscriptions/
+
+  entities:get:
+    desc: Get all entities
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: |
+          exec scorpio curl --silent --show-error http://localhost:9090/ngsi-ld/v1/entities --get --data 'type=*'
+
+  # Helper tasks
+  compose:
+    desc: Run Scorpio compose command, e.g. `task {{.TASK}} -- ps`
+    cmd:
+      # Run the parent "compose" task
+      task: :compose
+      vars:
+        TASK_ARGS: --env-file {{.TASKFILE_DIR}}/../.env --project-name {{.COMPOSE_PROJCET_NAME}} --project-directory {{.TASKFILE_DIR}} {{.TASK_ARGS}}
