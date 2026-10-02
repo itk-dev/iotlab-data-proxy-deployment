@@ -89,7 +89,7 @@ services:
       # The data vehicle health encpoinds credentials
       - ./.docker/nginx.htpasswd:/etc/nginx/.htpasswd:ro
       # Use the shared volume to pull in static resources from the app image
-      - app:/app
+      - app:/app:ro
     environment:
       NGINX_FPM_SERVICE: ${COMPOSE_PROJECT_NAME:?}-phpfpm-1:9000
       NGINX_CRON_METRICS: ${COMPOSE_PROJECT_NAME:?}-phpfpm-1:9746
