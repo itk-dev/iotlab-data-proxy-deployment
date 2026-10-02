@@ -62,7 +62,7 @@ tasks:
         vars:
           TASK_ARGS: cp grafana:/var/lib/grafana/grafana.db {{.TASKFILE_DIR}}/{{.GRAFANA_DB_PATH}}
       # Reinsert volume with Grafana Sqlite database
-      - docker run --rm --volume $PWD:/app itkdev/php8.5-fpm:alpine sed --in-place '/# Cf\. environment variable GF_PATHS_DATA/a \      - ./{{.GRAFANA_DB_PATH}}:/var/lib/grafana/grafana.db' {{.COMPOSE_FILE}}
+      - docker run --rm --volume $PWD:/app itkdev/php8.5-fpm:alpine sed --in-place '/# Cf\. environment variable GF_PATHS_DATA/a \      - {{.GRAFANA_DB_PATH}}:/var/lib/grafana/grafana.db' {{.COMPOSE_FILE}}
       # Show file info
       - file {{.GRAFANA_DB_PATH}}
 
