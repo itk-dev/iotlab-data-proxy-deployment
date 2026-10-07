@@ -7,7 +7,8 @@ networks:
 
 services:
   quantumleap:
-    image: orchestracities/quantumleap:${QL_VERSION:-latest}
+    # https://hub.docker.com/r/orchestracities/quantumleap/tags
+    image: orchestracities/quantumleap:${QUANTUMLEAP_VERSION:-latest}
     environment:
       # https://quantumleap.readthedocs.io/en/latest/admin/configuration/
       LOGLEVEL: ${QUANTUMLEAP_LOGLEVEL:-ERROR}
@@ -31,7 +32,6 @@ services:
     depends_on:
       - quantumleap-redis
       - quantumleap-timescale
-    platform: "linux/amd64"
 
   quantumleap-redis:
     image: redis:${REDIS_VERSION:-6.2.3}

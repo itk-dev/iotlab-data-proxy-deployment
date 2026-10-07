@@ -18,6 +18,8 @@ includes:
     dir: grafana
     vars:
       COMPOSE_PROJCET_NAME: iotlab-data-proxy-deployment-grafana
+  prod:
+    taskfile: ./Taskfile.prod.yml
 
 # https://taskfile.dev/usage/#env-files
 dotenv: ['.env.local']
@@ -41,8 +43,11 @@ tasks:
       - task: grafana:start
       - task: compose:container:list-all
 
-  data-vehicles:start:
-    desc: Start data vehicles
+  check:
+    desc: Check that server compose setup is ready
+    deps:
+      - data-vehicles:create-network
+      - grafana:check
     preconditions:
       - sh: test -f {{.NGINX_HTPASSWD_PATH}}
         msg: |
@@ -51,6 +56,10 @@ tasks:
             htpasswd -c {{.NGINX_HTPASSWD_PATH}}
 
           to create it.
+
+  data-vehicles:start:
+    desc: Start data vehicles
+
     deps:
       - data-vehicles:create-network
     cmds:
@@ -73,10 +82,9 @@ tasks:
         - PASSWORD
 
   data-vehicles:create-network:
-    internal: true
     desc: Create docker network ({{.DOCKER_DATA_VEHICLE_NETWORK}}) for data vehicles
     # Don't fail is network already exists
-    cmd: docker network create {{.DOCKER_DATA_VEHICLE_NETWORK}} || true
+    cmd: docker network inspect {{.DOCKER_DATA_VEHICLE_NETWORK}} > /dev/null 2>&1 || docker network create {{.DOCKER_DATA_VEHICLE_NETWORK}}
 
   site:install:
     desc: Install app from scratch

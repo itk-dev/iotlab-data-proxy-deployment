@@ -2,14 +2,17 @@
 networks:
   frontend:
     external: true
+  iotlab-data-proxy-data-vehicle:
+    external: true
   app:
     driver: bridge
     internal: false
 
 services:
   phpfpm:
-    image: itkdev/php8.4-fpm:alpine
+    image: ghcr.io/itktechlab/iotlab-data-proxy:latest
     restart: unless-stopped
+    user: ${COMPOSE_USER:-deploy}
     networks:
       - app
     extra_hosts:
@@ -17,8 +20,15 @@ services:
     environment:
       - PHP_MAX_EXECUTION_TIME=30
       - PHP_MEMORY_LIMIT=128M
+      # Values for the Symfony app configuration
+      - APP_SECRET=${APP_SECRET:?}
+      - DATABASE_URL=${DATABASE_URL:?}
+      - MAILER_FROM_ADDRESS=${MAILER_FROM_ADDRESS:?}
+      - MAILER_FROM_NAME=${MAILER_FROM_NAME:?}
+      - DEFAULT_URI=https://${COMPOSE_SERVER_DOMAIN:?}
+      - APP_DATA_VEHICLES=${APP_DATA_VEHICLES:?}
     volumes:
-      - .:/app
+      - app:/app
 
   nginx:
     image: nginxinc/nginx-unprivileged:alpine
@@ -26,18 +36,28 @@ services:
     networks:
       - app
       - frontend
+      - iotlab-data-proxy-data-vehicle
     depends_on:
       - phpfpm
     volumes:
       - ./.docker/templates:/etc/nginx/templates:ro
       - ./.docker/nginx.conf:/etc/nginx/nginx.conf:ro
-      - .:/app
+      # The data vehicle health endpoints credentials
+      - ./.docker/nginx.htpasswd:/etc/nginx/.htpasswd:ro
+      # Use the shared volume to pull in static resources from the app image
+      - app:/app:ro
     environment:
       NGINX_FPM_SERVICE: ${COMPOSE_PROJECT_NAME:?}-phpfpm-1:9000
       NGINX_CRON_METRICS: ${COMPOSE_PROJECT_NAME:?}-phpfpm-1:9746
       NGINX_WEB_ROOT: /app/public
       NGINX_PORT: 8080
       NGINX_MAX_BODY_SIZE: 5M
+      # Values used in nginx configuration (.docker/templates/default.conf.template)
+      # The default value assumes Scorpio is started with the compose setup in scorpio/docker-compose.server.yml.
+      NGINX_SCORPIO: ${NGINX_SCORPIO:-scorpio:9090}
+      # The default value assumes QuantumLeap is started with the compose setup in quantumleap/docker-compose.server.yml.
+      NGINX_QUANTUMLEAP: ${NGINX_QUANTUMLEAP:-quantumleap:8668}
+      NGINX_HEALTH_AUTH_BASIC_USER_FILE: ${NGINX_HEALTH_AUTH_BASIC_USER_FILE:-/etc/nginx/.htpasswd}
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=frontend"
@@ -50,3 +70,7 @@ services:
       # Cron-metrics protection.
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME:?}-metrics.rule=Host(`${COMPOSE_SERVER_DOMAIN:?}`) && PathPrefix(`/cron-metrics`) "
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME:?}-metrics.middlewares=ITKMetricsAuth@file"
+
+volumes:
+  # Named volume used by both the app and nginx.
+  app:

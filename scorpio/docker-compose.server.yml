@@ -1,0 +1,35 @@
+# https://github.com/ScorpioBroker/ScorpioBroker/tree/development-quarkus
+
+networks:
+  iotlab-data-proxy-data-vehicle:
+    external: true
+  scorpio:
+
+services:
+  scorpio:
+    # https://hub.docker.com/r/scorpiobroker/all-in-one-runner/tags
+    image: scorpiobroker/all-in-one-runner:${SCORPIO_VERSION:-java-latest}
+    restart: unless-stopped
+    environment:
+      - HTTP_EXPOSE=9090:9999
+      - DBHOST=scorpio-db
+      - SCORPIO_POSTGRES_USERNAME=${SCORPIO_POSTGRES_USERNAME:?}
+      - SCORPIO_POSTGRES_PASSWORD=${SCORPIO_POSTGRES_PASSWORD:?}
+      - SCORPIO_POSTGRES_DATABASE_NAME=${SCORPIO_POSTGRES_DATABASE:?}
+    depends_on:
+      - "scorpio-db"
+    networks:
+      - iotlab-data-proxy-data-vehicle
+      - scorpio
+
+  scorpio-db:
+    image: postgis/postgis
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${SCORPIO_POSTGRES_USERNAME:?}
+      - POSTGRES_PASSWORD=${SCORPIO_POSTGRES_PASSWORD:?}
+      - POSTGRES_DB=${SCORPIO_POSTGRES_DATABASE:?}
+    networks:
+      - scorpio
+    volumes:
+      - ../.docker/data/scorpio/db:/var/lib/postgresql/data

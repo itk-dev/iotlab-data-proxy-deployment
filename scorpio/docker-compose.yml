@@ -7,7 +7,8 @@ networks:
 
 services:
   scorpio:
-    image: scorpiobroker/all-in-one-runner:java-latest
+    # https://hub.docker.com/r/scorpiobroker/all-in-one-runner/tags
+    image: scorpiobroker/all-in-one-runner:${SCORPIO_VERSION:-java-latest}
     restart: "no"
     environment:
       - HTTP_EXPOSE=9090:9999
@@ -20,7 +21,6 @@ services:
     networks:
       - iotlab-data-proxy-data-vehicle
       - scorpio
-    platform: "linux/amd64"
 
   scorpio-db:
     image: postgis/postgis
@@ -30,7 +30,6 @@ services:
       - POSTGRES_DB=${SCORPIO_POSTGRES_DATABASE:?}
     networks:
       - scorpio
-    platform: "linux/amd64"
     # https://stackoverflow.com/a/58806511
     command: ["postgres", "-c", "log_statement=all"]
     volumes:
