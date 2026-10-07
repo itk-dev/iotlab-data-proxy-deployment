@@ -38,7 +38,7 @@ services:
     environment:
       PHP_MAX_EXECUTION_TIME: 30
       PHP_MEMORY_LIMIT: 256M
-
+      # Values for the Symfony app configuration
       DOCKER_HOST_DOMAIN: ${COMPOSE_DOMAIN:?}
       DEFAULT_URI: https://${COMPOSE_DOMAIN:?}
       APP_DATA_VEHICLES: |

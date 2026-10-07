@@ -20,7 +20,7 @@ services:
     environment:
       - PHP_MAX_EXECUTION_TIME=30
       - PHP_MEMORY_LIMIT=128M
-
+      # Values for the Symfony app configuration
       - APP_SECRET=${APP_SECRET:?}
       - DATABASE_URL=${DATABASE_URL:?}
       - MAILER_FROM_ADDRESS=${MAILER_FROM_ADDRESS:?}
@@ -52,7 +52,7 @@ services:
       NGINX_WEB_ROOT: /app/public
       NGINX_PORT: 8080
       NGINX_MAX_BODY_SIZE: 5M
-
+      # Values used in nginx configuration (.docker/templates/default.conf.template)
       NGINX_SCORPIO: scorpio:9090
       NGINX_QUANTUMLEAP: quantumleap:8668
       NGINX_HEALTH_AUTH_BASIC_USER_FILE: ${NGINX_HEALTH_AUTH_BASIC_USER_FILE:-/etc/nginx/.htpasswd}
