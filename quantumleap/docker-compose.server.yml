@@ -43,8 +43,11 @@ services:
       - quantumleap
 
   quantumleap-timescale:
-    image: timescale/timescaledb-ha:${TIMESCALE_VERSION:-pg17.9-ts2.25.2-oss}
+    image: timescale/timescaledb-ha:${TIMESCALE_VERSION:-pg18-oss}
     restart: unless-stopped
+    depends_on:
+      quantumleap-timescale-db-init:
+        condition: service_completed_successfully
     volumes:
       # https://www.w3tutorials.net/blog/how-to-create-user-database-in-script-for-docker-postgres/
       - ../quantumleap/01-init.sql:/docker-entrypoint-initdb.d/01-init.sql
@@ -59,3 +62,12 @@ services:
       # Grafana wants to connect to the database
       - iotlab-data-proxy-data-vehicle
       - quantumleap
+
+  # https://github.com/timescale/timescaledb-docker-ha/issues/620
+  # Initialize volume with correct permissions (UID 1000:1000)
+  quantumleap-timescale-db-init:
+    image: alpine
+    volumes:
+      - ../.docker/data/quantumleap/timescale:/data
+    command: sh -c "chown -R 1000:1000 /data && chmod -R 700 /data"
+    restart: "no"
