@@ -32,7 +32,6 @@ services:
     depends_on:
       - quantumleap-redis
       - quantumleap-timescale
-    platform: "linux/amd64"
 
   quantumleap-redis:
     image: redis:${REDIS_VERSION:-6.2.3}

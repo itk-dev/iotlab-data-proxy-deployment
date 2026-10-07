@@ -21,7 +21,6 @@ services:
     networks:
       - iotlab-data-proxy-data-vehicle
       - scorpio
-    platform: "linux/amd64"
 
   scorpio-db:
     image: postgis/postgis
@@ -32,6 +31,5 @@ services:
       - POSTGRES_DB=${SCORPIO_POSTGRES_DATABASE:?}
     networks:
       - scorpio
-    platform: "linux/amd64"
     volumes:
       - ../.docker/data/scorpio/db:/var/lib/postgresql/data
