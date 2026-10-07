@@ -9,7 +9,7 @@ services:
   scorpio:
     # https://hub.docker.com/r/scorpiobroker/all-in-one-runner/tags
     image: scorpiobroker/all-in-one-runner:${SCORPIO_VERSION:-java-latest}
-    restart: "no"
+    restart: unless-stopped
     environment:
       - HTTP_EXPOSE=9090:9999
       - DBHOST=scorpio-db
@@ -25,6 +25,7 @@ services:
 
   scorpio-db:
     image: postgis/postgis
+    restart: unless-stopped
     environment:
       - POSTGRES_USER=${SCORPIO_POSTGRES_USERNAME:?}
       - POSTGRES_PASSWORD=${SCORPIO_POSTGRES_PASSWORD:?}

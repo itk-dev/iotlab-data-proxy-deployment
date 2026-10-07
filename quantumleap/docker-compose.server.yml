@@ -9,6 +9,7 @@ services:
   quantumleap:
     # https://hub.docker.com/r/orchestracities/quantumleap/tags
     image: orchestracities/quantumleap:${QUANTUMLEAP_VERSION:-latest}
+    restart: unless-stopped
     environment:
       # https://quantumleap.readthedocs.io/en/latest/admin/configuration/
       LOGLEVEL: ${QUANTUMLEAP_LOGLEVEL:-ERROR}
@@ -36,6 +37,7 @@ services:
 
   quantumleap-redis:
     image: redis:${REDIS_VERSION:-6.2.3}
+    restart: unless-stopped
     volumes:
       - ../.docker/data/quantumleap/redis:/data
     networks:
@@ -43,6 +45,7 @@ services:
 
   quantumleap-timescale:
     image: timescale/timescaledb-ha:${TIMESCALE_VERSION:-pg17.9-ts2.25.2-oss}
+    restart: unless-stopped
     volumes:
       # https://www.w3tutorials.net/blog/how-to-create-user-database-in-script-for-docker-postgres/
       - ../quantumleap/01-init.sql:/docker-entrypoint-initdb.d/01-init.sql
