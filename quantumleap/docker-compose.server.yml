@@ -63,7 +63,8 @@ services:
       - iotlab-data-proxy-data-vehicle
       - quantumleap
 
-  # https://github.com/timescale/timescaledb-docker-ha/issues/620
+  # The timescale/timescaledb-ha image requires volumes with 1000:1000 ownership
+  # (see https://github.com/timescale/timescaledb-docker-ha/issues/620 for some details)
   # Initialize volume with correct permissions (UID 1000:1000)
   quantumleap-timescale-db-init:
     image: alpine
