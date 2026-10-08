@@ -31,9 +31,10 @@ tasks:
   entities:get:
     desc: Get all entities
     cmd:
-      task: compose
+      task: curl
       vars:
-        TASK_ARGS: exec quantumleap curl http://localhost:8668/v2/entities
+        TASK_ARGS: |
+          http://localhost:8668/v2/entities
 
   # Helper tasks
   compose:
@@ -43,3 +44,10 @@ tasks:
       task: :compose
       vars:
         TASK_ARGS: --env-file {{.TASKFILE_DIR}}/../.env --project-name {{.COMPOSE_PROJCET_NAME}} --project-directory {{.TASKFILE_DIR}} {{.TASK_ARGS}}
+
+  curl:
+    internal: true
+    desc: Run curl command in QuantumLeap container
+    cmd: |
+      docker compose --project-name {{.COMPOSE_PROJECT_NAME | default "iotlab-data-proxy-deployment-quantumleap" }} exec quantumleap \
+      curl --silent --show-error {{.TASK_ARGS}}

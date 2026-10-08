@@ -52,35 +52,35 @@ tasks:
   quantumleap:subscription:create:
     desc: Create subscription to send all data to QuantumLeap
     cmd:
-      task: compose
+      task: curl
       vars:
         TASK_ARGS: |
-          exec scorpio curl --silent --show-error http://localhost:9090/ngsi-ld/v1/subscriptions --header 'content-type: application/json' --data '{{.CREATE_SUBSCRIPTION_PAYLOAD}}'
+          http://localhost:9090/ngsi-ld/v1/subscriptions --header 'content-type: application/json' --data '{{.CREATE_SUBSCRIPTION_PAYLOAD}}'
 
   quantumleap:subscription:delete:
     desc: Delete subscription sending all data to QuantumLeap
     prompt: Really?
     cmd:
-      task: compose
+      task: curl
       vars:
         TASK_ARGS: |
-          exec scorpio curl --silent --show-error http://localhost:9090/ngsi-ld/v1/subscriptions/{{.SUBSCRIPTION_ID | urlquery }} --request DELETE
+          http://localhost:9090/ngsi-ld/v1/subscriptions/{{.SUBSCRIPTION_ID | urlquery }} --request DELETE
 
   subscriptions:get:
     desc: Get all subscriptions
     cmd:
-      task: compose
+      task: curl
       vars:
         TASK_ARGS: |
-          exec scorpio curl --silent --show-error http://localhost:9090/ngsi-ld/v1/subscriptions/
+          http://localhost:9090/ngsi-ld/v1/subscriptions/
 
   entities:get:
     desc: Get all entities
     cmd:
-      task: compose
+      task: curl
       vars:
         TASK_ARGS: |
-          exec scorpio curl --silent --show-error http://localhost:9090/ngsi-ld/v1/entities --get --data 'type=*'
+          http://localhost:9090/ngsi-ld/v1/entities --get --data 'type=*'
 
   # Helper tasks
   compose:
@@ -90,3 +90,10 @@ tasks:
       task: :compose
       vars:
         TASK_ARGS: --env-file {{.TASKFILE_DIR}}/../.env --project-name {{.COMPOSE_PROJCET_NAME}} --project-directory {{.TASKFILE_DIR}} {{.TASK_ARGS}}
+
+  curl:
+    internal: true
+    desc: Run curl command in Scorpio container
+    cmd: |
+      docker compose --project-name {{.COMPOSE_PROJECT_NAME | default "iotlab-data-proxy-deployment-scorpio" }} exec scorpio \
+      curl --silent --show-error {{.TASK_ARGS}}

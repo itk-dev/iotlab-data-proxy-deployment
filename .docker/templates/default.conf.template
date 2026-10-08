@@ -70,7 +70,6 @@ server {
         # https://docs.nginx.com/nginx/admin-guide/security-controls/configuring-subrequest-authentication/
 
         auth_request /_auth;
-        # set $proxy_request_path $1;
 
         # https://www.emmanuelgautier.com/blog/nginx-docker-dns-resolution
         resolver 127.0.0.11;
@@ -86,7 +85,6 @@ server {
     # Match /quantumleap and /quantumleap/«path»
     location ~ /quantumleap(?:/(?<proxy_request_path>.+))?$ {
         auth_request /_auth;
-        # set $proxy_request_path $1;
 
         resolver 127.0.0.11;
 
