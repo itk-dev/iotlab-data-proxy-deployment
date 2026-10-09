@@ -17,6 +17,12 @@ be deleted.
 Database dumps must exist in the [`dumps`](./dumps/) folder and we assume that a full database dump exists in that
 folder under the name `scorpio-tenant-aarhus-kommune-db-full.dump`.
 
+Restart database with additional volumes:
+
+```shell
+task scorpio:migrate:compose -- up --detach
+```
+
 Restore data by running
 
 ```shell

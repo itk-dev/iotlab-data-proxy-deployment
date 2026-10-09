@@ -47,7 +47,7 @@ tasks:
 
   # Helper task
   compose:
-    internal: true
+    # internal: true
     # Run parent compose task with an additonal compose file.
     cmd:
       task: :compose
