@@ -7,8 +7,7 @@ tasks:
     desc: Reset the Scorpio database
     prompt: This will remove all your data. Continue?
     cmds:
-      - pwd
-      - task: compose
+      - task: :compose
         vars:
           TASK_ARGS: down --volumes
       - |
@@ -17,29 +16,71 @@ tasks:
       # Remove all database files and make sure the mounted folder exists
       - rm -fr ../.docker/data/scorpio/db/
       - mkdir -p ../.docker/data/scorpio/db/
+
       # Start Scorpio and its database service to run migrations
-      - task: compose
+      - task: :compose
         vars:
-          TASK_ARGS: up --wait --detach
-      - task: compose
+          TASK_ARGS: --file {{.TASKFILE_DIR}}/docker-compose.yml --file {{.TASKFILE_DIR}}/docker-compose.migrate.yml {{.TASK_ARGS}} up #--wait --detach
+      - task: :compose
         vars:
           TASK_ARGS: stop scorpio
 
       # # Start Scorpio database service only
-      # - task: compose
+      # - task: :compose
       #   vars:
-      #     TASK_ARGS: up scorpio-db
+      #     TASK_ARGS: --file {{.TASKFILE_DIR}}/docker-compose.yml --file {{.TASKFILE_DIR}}/docker-compose.migrate.yml {{.TASK_ARGS}} up scorpio-db
+
+# https://gis.stackexchange.com/questions/278233/postgis-functions-do-not-exist-even-when-public-is-in-the-search-path
+# https://stackoverflow.com/questions/53189581/pg-dump-without-setting-search-path
+
 
   # https://stackoverflow.com/questions/37038193/exclude-table-during-pg-restore
-  database:restore:
+  database:restore:data:
     desc: "Restore all data but the temporalentityattrinstance table"
     # deps: [database:reset]
     cmd:
       task: compose
       vars:
+        # TASK_ARGS: exec --no-TTY scorpio-db bash -c 'pg_restore --schema-only --dbname "$POSTGRES_DB" --username "$POSTGRES_USER" --verbose --use-list <(pg_restore --list /dumps/scorpio-tenant-aarhus-kommune-db-full.dump | grep -v " TABLE DATA public temporalentityattrinstance ") /dumps/scorpio-tenant-aarhus-kommune-db-full.dump'
         TASK_ARGS: exec --no-TTY scorpio-db bash -c 'pg_restore --data-only --dbname "$POSTGRES_DB" --username "$POSTGRES_USER" --verbose --use-list <(pg_restore --list /dumps/scorpio-tenant-aarhus-kommune-db-full.dump | grep -v " TABLE DATA public temporalentityattrinstance ") /dumps/scorpio-tenant-aarhus-kommune-db-full.dump'
+        # TASK_ARGS: exec --no-TTY scorpio-db bash -c 'pg_restore --dbname "$POSTGRES_DB" --username "$POSTGRES_USER" --verbose --use-list <(pg_restore --list /dumps/scorpio-tenant-aarhus-kommune-db-full.dump | grep -v " TABLE DATA public temporalentityattrinstance ") /dumps/scorpio-tenant-aarhus-kommune-db-full.dump'
+        # TASK_ARGS: exec --no-TTY scorpio-db bash -c 'pg_restore --schema-only --file - --username "$POSTGRES_USER" --verbose --use-list <(pg_restore --list /dumps/scorpio-tenant-aarhus-kommune-db-full.dump | grep -v " TABLE DATA public temporalentityattrinstance ") /dumps/scorpio-tenant-aarhus-kommune-db-full.dump'
+
+
+        # https://stackoverflow.com/questions/53189581/pg-dump-without-setting-search-path
+  database:restore:schema:
+    desc: "Restore schema"
+    # deps: [database:reset]
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: exec --no-TTY scorpio-db bash -c 'pg_restore --schema-only --dbname "$POSTGRES_DB" --username "$POSTGRES_USER" --verbose --use-list <(pg_restore --list /dumps/scorpio-tenant-aarhus-kommune-db-full.dump | grep -v " TABLE DATA public temporalentityattrinstance ") /dumps/scorpio-tenant-aarhus-kommune-db-full.dump'
+
+  database:dump:
+    desc: "Dump database"
+    # deps: [database:reset]
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: exec --no-TTY scorpio-db bash -c 'pg_dump --dbname "$POSTGRES_DB" --username "$POSTGRES_USER"'
+
+  database:dump:data:
+    desc: "Dump data"
+    # deps: [database:reset]
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: exec --no-TTY scorpio-db bash -c 'pg_dump --dbname "$POSTGRES_DB" --username "$POSTGRES_USER" --data-only'
+
+  database:hmm:
+    desc: "Hmm …"
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: exec --no-TTY scorpio-db bash -c 'psql --dbname "$POSTGRES_DB" --username "$POSTGRES_USER"'
 
   database:show-tables:
+    desc: Show some table information
     cmd:
       task: compose
       vars:
@@ -48,8 +89,4 @@ tasks:
   # Helper task
   compose:
     # internal: true
-    # Run parent compose task with an additonal compose file.
-    cmd:
-      task: :compose
-      vars:
-        TASK_ARGS: --file {{.TASKFILE_DIR}}/docker-compose.yml --file {{.TASKFILE_DIR}}/docker-compose.migrate.yml {{.TASK_ARGS}}
+    cmd: docker compose --project-name {{.COMPOSE_PROJCET_NAME}} {{.TASK_ARGS}}

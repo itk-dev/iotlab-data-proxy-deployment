@@ -1,0 +1,77 @@
+name: iotlab-data-proxy-deployment-scorpio
+help: Helper for importing data
+version: 0.1.0
+
+commands:
+  - name: extract-data
+    help: Extract data form PostgreSQL dump generated with pg_dump (https://www.postgresql.org/docs/current/app-pgdump.html)
+
+    args:
+      - name: path
+        required: true
+        help: Path to dump file
+
+    flags:
+      - long: --table
+        arg: name
+        repeatable: true
+        help: Include table
+        conflicts: [--skip-table]
+        allowed: &scorpio_table_names
+          - contexts
+          - csource
+          - csourceinformation
+          - entity
+          - entitymap
+          - flyway_schema_history
+          - registry_subscriptions
+          - spatial_ref_sys
+          - subscriptions
+          - temporalentity
+          - temporalentityattrinstance
+          - tenant
+
+      - long: --skip-table
+        arg: name
+        repeatable: true
+        help: Skip table
+        conflicts: [--table]
+        allowed: *scorpio_table_names
+
+    examples:
+      - iotlab-data-proxy-deployment-scorpio extract-data ./dumps/scorpio-tenant-aarhus-kommune-db-full.dump --table=entity
+      - iotlab-data-proxy-deployment-scorpio extract-data ./dumps/scorpio-tenant-aarhus-kommune-db-full.dump --skip-table=temporalentityattrinstance
+
+  - name: import-data
+    help: Import data from stdin
+
+    flags:
+      - long: --show-tables-summary
+        help: If set, a table summary (number of rows) is shown after importing data
+
+  - name: reset-tables
+    help: Reset database tables
+
+    flags:
+      - long: --table
+        arg: name
+        repeatable: true
+        help: Table to reset
+        allowed: &scorpio_table_names
+          - contexts
+          - csource
+          - csourceinformation
+          - entity
+          - entitymap
+          - flyway_schema_history
+          - registry_subscriptions
+          - spatial_ref_sys
+          - subscriptions
+          - temporalentity
+          - temporalentityattrinstance
+          - tenant
+        conflicts: [--all]
+
+      - long: --all
+        help: Reset all tables
+        conflicts: [--table]

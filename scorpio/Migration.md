@@ -1,5 +1,36 @@
 # Migration
 
+```shell name=do-struff
+./scripts/iotlab-data-proxy-deployment-scorpio reset-tables --table contexts
+./scripts/iotlab-data-proxy-deployment-scorpio extract-data ./dumps/scorpio-tenant-aarhus-kommune-db-full.dump --table=contexts | ./scripts/iotlab-data-proxy-deployment-scorpio import-data
+./scripts/iotlab-data-proxy-deployment-scorpio extract-data ./dumps/scorpio-tenant-aarhus-kommune-db-full.dump --table=entity | ./scripts/iotlab-data-proxy-deployment-scorpio import-data --show-tables-summary
+```
+
+```shell name=show-contexts
+docker compose --project-name iotlab-data-proxy-deployment-scorpio exec --no-TTY scorpio-db bash -c 'psql --dbname "$POSTGRES_DB" --username "$POSTGRES_USER"' <<'SQL'
+\x
+SELECT * FROM contexts
+SQL
+```
+
+```shell name=show-entity
+docker compose --project-name iotlab-data-proxy-deployment-scorpio exec --no-TTY scorpio-db bash -c 'psql --dbname "$POSTGRES_DB" --username "$POSTGRES_USER"' <<'SQL'
+\x
+SELECT * FROM entity
+SQL
+```
+
+```shell
+task scorpio:migrate:database:reset --yes
+
+./scorpio/scripts/generate-data-only-dump scorpio/dumps/scorpio-tenant-aarhus-kommune-db-full.dump > scorpio/dumps/scorpio-tenant-aarhus-kommune-db-full-data-only.sql
+./scorpio/scripts/import-data < scorpio/dumps/scorpio-tenant-aarhus-kommune-db-full-data-only.sql
+
+task scorpio:migrate:database:show-tables
+```
+
+---
+
 How to migrate (import) data from existing database to our setup.
 
 Data has been dumped with a command like

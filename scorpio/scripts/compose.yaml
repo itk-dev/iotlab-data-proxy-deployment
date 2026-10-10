@@ -1,0 +1,42 @@
+services:
+  bashly:
+    # https://bashly.dev/installation/
+    image: dannyben/bashly
+    profiles:
+      - dev
+    volumes:
+      - ./:/app
+
+  yq:
+    image: mikefarah/yq
+    profiles:
+      - dev
+    volumes:
+      - ./:/workdir
+
+  shellcheck:
+    image: koalaman/shellcheck:stable
+    profiles:
+      - dev
+    volumes:
+      - ./:/app
+    working_dir: /app
+
+  shfmt:
+    image: mvdan/shfmt
+    profiles:
+      - dev
+    volumes:
+      - ./:/app
+    working_dir: /app
+
+  prettier:
+    # Prettier does not (yet, fcf.
+    # https://github.com/prettier/prettier/issues/15206) have an official
+    # docker image.
+    # https://hub.docker.com/r/jauderho/prettier is good candidate (cf. https://hub.docker.com/search?q=prettier&sort=updated_at&order=desc)
+    image: jauderho/prettier
+    profiles:
+      - dev
+    volumes:
+      - ./:/work

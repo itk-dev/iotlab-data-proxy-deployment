@@ -1,0 +1,93 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: "3"
+
+vars:
+  # https://hub.docker.com/r/dannyben/bashly/tags
+  BASHLY_IMAGE: dannyben/bashly:latest
+  APP_NAME: iotlab-data-proxy-deployment-scorpio
+  SOURCES_GLOB: "src/*.sh"
+
+tasks:
+  default:
+    cmd: task --list
+    silent: true
+
+  build:
+    desc: Build {{.APP_NAME}}
+    sources:
+      - ./src/bashly.yml
+      - ./src/**/*.sh
+    generates:
+      - "{{.APP_NAME}}"
+    cmd:
+      task: bashly
+      vars:
+        TASK_ARGS: generate
+
+  coding-standards:apply:
+    desc: "Apply coding standards"
+    cmds:
+      - task: coding-standards:yaml:apply
+
+  coding-standards:check:
+    desc: "Apply and check coding standards"
+    cmds:
+      - task: coding-standards:yaml:check
+      - task: coding-standards:shell-script:check
+
+  coding-standards:shell-script:check:
+    desc: "Check coding standards for shell scripts"
+    cmds:
+      - task: coding-standards:shellcheck:check
+      - task: coding-standards:shfmt:check
+
+  coding-standards:shellcheck:check:
+    desc: "Check coding standards for shell scripts"
+    cmds:
+      # https://github.com/koalaman/shellcheck?tab=readme-ov-file#installing
+      - docker compose run --rm shellcheck --external-sources {{.GLOB}}
+    vars:
+      # We use a block scalar (https://yaml-multiline.info/#block-scalars) here to make escaping (a little) easier.
+      GLOB: >-
+        {{.CLI_ARGS | default .SOURCES_GLOB}}
+
+  coding-standards:shfmt:apply:
+    desc: "Format shell scripts with shfmt"
+    cmds:
+      # https://hub.docker.com/r/mvdan/shfmt/
+      - docker compose run --rm shfmt --write {{.GLOB}}
+    vars:
+      # We use a block scalar (https://yaml-multiline.info/#block-scalars) here to make escaping (a little) easier.
+      GLOB: >-
+        {{.CLI_ARGS | default .SOURCES_GLOB}}
+
+  coding-standards:shfmt:check:
+    desc: "Check shell scripts with shfmt"
+    cmds:
+      - task: coding-standards:shfmt:apply
+      # https://hub.docker.com/r/mvdan/shfmt/
+      - docker compose run --rm shfmt --list {{.GLOB}}
+    vars:
+      # We use a block scalar (https://yaml-multiline.info/#block-scalars) here to make escaping (a little) easier.
+      GLOB: >-
+        {{.CLI_ARGS | default .SOURCES_GLOB}}
+
+  coding-standards:yaml:apply:
+    desc: "Apply coding standards for YAML"
+    cmds:
+      # Cf. .github/workflows/yaml.yaml
+      - docker compose run --rm prettier '**/*.{yml,yaml}' --write
+
+  coding-standards:yaml:check:
+    desc: "Apply and check coding standards for YAML"
+    cmds:
+      - task: coding-standards:yaml:apply
+      # Cf. .github/workflows/yaml.yaml
+      - docker compose run --rm prettier '**/*.{yml,yaml}' --check
+
+  bashly:
+    desc: Run Bashly command, e.g. `task {{.TASK}} -- generate`
+    internal: true
+    # https://hub.docker.com/r/dannyben/bashly
+    cmd: docker run --rm -it --user $(id -u):$(id -g) --volume "{{.TASK_DIR}}:/app" {{.BASHLY_IMAGE}} {{.TASK_ARGS}}
