@@ -1,3 +1,16 @@
+###> grafana ###
+# https://grafana.com/tutorials/run-grafana-behind-a-proxy/#configure-nginx
+# This is required to proxy Grafana Live WebSocket connections.
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    '' close;
+}
+
+upstream grafana {
+    server ${NGINX_GRAFANA};
+}
+###< grafana ###
+
 server {
     listen ${NGINX_PORT};
     server_name localhost;
@@ -34,6 +47,28 @@ server {
             add_header Cache-Control "public, immutable";
         }
     }
+
+    ###> grafana ###
+    # https://grafana.com/tutorials/run-grafana-behind-a-proxy/#configure-nginx
+
+    location /grafana {
+        # # https://www.emmanuelgautier.com/blog/nginx-docker-dns-resolution
+        # resolver 127.0.0.11;
+
+        # Proxy to Grafana broker
+        proxy_set_header Host $host;
+        proxy_pass http://grafana;
+    }
+
+    # Proxy Grafana Live WebSocket connections.
+    location /grafana/api/live/ {
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_pass http://grafana;
+    }
+    ###< grafana ###
 
     location ~ /scorpio/(?<proxy_request_path>q/health) {
         auth_basic "health";
