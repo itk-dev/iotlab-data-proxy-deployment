@@ -52,9 +52,6 @@ server {
     # https://grafana.com/tutorials/run-grafana-behind-a-proxy/#configure-nginx
 
     location /grafana {
-        # # https://www.emmanuelgautier.com/blog/nginx-docker-dns-resolution
-        # resolver 127.0.0.11;
-
         # Proxy to Grafana broker
         proxy_set_header Host $host;
         proxy_pass http://grafana;
