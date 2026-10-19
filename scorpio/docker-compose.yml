@@ -24,13 +24,16 @@ services:
   scorpio-db:
     image: postgis/postgis:${SCORPIO_POSTGIS_VERSION:?}
     environment:
-      - POSTGRES_USER=${SCORPIO_POSTGRES_USERNAME:?}
-      - POSTGRES_PASSWORD=${SCORPIO_POSTGRES_PASSWORD:?}
-      - POSTGRES_DB=${SCORPIO_POSTGRES_DATABASE:?}
+      - POSTGRES_PASSWORD=${SCORPIO_POSTGRES_ROOT_PASSWORD:-*}
+      - SCORPIO_POSTGRES_USERNAME=${SCORPIO_POSTGRES_USERNAME:?}
+      - SCORPIO_POSTGRES_PASSWORD=${SCORPIO_POSTGRES_PASSWORD:?}
+      - SCORPIO_POSTGRES_DATABASE=${SCORPIO_POSTGRES_DATABASE:?}
     networks:
       - scorpio
     # https://stackoverflow.com/a/58806511
     command: ["postgres", "-c", "log_statement=all"]
     volumes:
+      # https://www.w3tutorials.net/blog/how-to-create-user-database-in-script-for-docker-postgres/
+      - ../scorpio/01-init.sh:/docker-entrypoint-initdb.d/01-init.sh
       # https://github.com/docker-library/postgres/issues/37
       - ../.docker/data/scorpio/db:/var/lib/postgresql

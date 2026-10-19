@@ -8,7 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 * [PR-6](https://github.com/itk-dev/iotlab-data-proxy-deployment/pull/6)
-  Fixed QuantumLeap timescale database setup
+  * Fixed QuantumLeap timescale database setup
+  * Fixed Scorpio database setup
 * [PR-5](https://github.com/itk-dev/iotlab-data-proxy-deployment/pull/5)
   Exposed Grafana on /grafana
 * [PR-4](https://github.com/itk-dev/iotlab-data-proxy-deployment/pull/4)
