@@ -71,4 +71,3 @@ services:
     volumes:
       - ../.docker/data/quantumleap/timescale:/data
     command: sh -c "chown -R 1000:1000 /data && chmod -R 700 /data"
-    restart: "no"
