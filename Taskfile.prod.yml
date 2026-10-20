@@ -15,13 +15,20 @@ tasks:
     desc: Start prod setup
     deps:
       - check
-    cmd:
-      for:
-        var: DIRS
-      task: compose
-      vars:
-        DIR: "{{.ITEM}}"
-        TASK_ARGS: up --detach
+    cmds:
+      - for:
+          var: DIRS
+        task: compose
+        vars:
+          DIR: "{{.ITEM}}"
+          TASK_ARGS: up --detach
+      # Update the app
+      - task: compose
+        vars:
+          TASK_ARGS: exec phpfpm bin/console doctrine:migrations:migrate --no-interaction
+      - task: compose
+        vars:
+          TASK_ARGS: exec phpfpm bin/console cache:clear
 
   stop:
     desc: Stop prod setup
