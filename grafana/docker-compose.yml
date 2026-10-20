@@ -35,11 +35,3 @@ services:
       - ../grafana/plugins/ngsild-grafana-datasource:/var/lib/grafana/plugins/ngsild-grafana-datasource:ro
       # Cf. environment variable GF_PATHS_DATA
       - ../.docker/data/grafana/grafana.db:/var/lib/grafana/grafana.db
-    labels:
-      - "traefik.enable=true"
-      - "traefik.docker.network=frontend"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:?}_grafana.rule=Host(`grafana.${COMPOSE_DOMAIN:?}`)"
-      - "traefik.http.services.${COMPOSE_PROJECT_NAME:?}_grafana.loadbalancer.server.port=3000"
-      # HTTPS config
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME:?}_grafana.middlewares=redirect-to-https"
-      - "traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https"

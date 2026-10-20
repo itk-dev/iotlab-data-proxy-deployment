@@ -53,6 +53,8 @@ services:
       NGINX_PORT: 8080
       NGINX_MAX_BODY_SIZE: 5M
       # Values used in nginx configuration (.docker/templates/default.conf.template)
+      # The default value assumes Grafana is started with the compose setup in scorpio/docker-compose.server.yml.
+      NGINX_GRAFANA: ${NGINX_GRAFANA:-grafana:3000}
       # The default value assumes Scorpio is started with the compose setup in scorpio/docker-compose.server.yml.
       NGINX_SCORPIO: ${NGINX_SCORPIO:-scorpio:9090}
       # The default value assumes QuantumLeap is started with the compose setup in quantumleap/docker-compose.server.yml.
