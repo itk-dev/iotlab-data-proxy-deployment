@@ -3,7 +3,7 @@
 path="${args[path]:-}"
 # https://github.com/bashly-framework/bashly/tree/master/examples/repeatable-flag#readme
 eval "tables=(${args[--table]:-})"
-eval "skip_tables=(${args[--skip - table]:-})"
+eval "skip_tables=(${args["--skip-table"]:-})"
 
 # shellcheck disable=SC2154
 if [ "${#tables[@]}" -eq 0 ] && [ "${#skip_tables[@]}" -eq 0 ]; then

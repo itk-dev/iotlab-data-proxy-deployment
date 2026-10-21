@@ -237,7 +237,7 @@ iotlab_data_proxy_deployment_scorpio_extract_data_command() {
   path="${args[path]:-}"
   # https://github.com/bashly-framework/bashly/tree/master/examples/repeatable-flag#readme
   eval "tables=(${args[--table]:-})"
-  eval "skip_tables=(${args[--skip - table]:-})"
+  eval "skip_tables=(${args["--skip-table"]:-})"
 
   # shellcheck disable=SC2154
   if [ "${#tables[@]}" -eq 0 ] && [ "${#skip_tables[@]}" -eq 0 ]; then
@@ -275,12 +275,20 @@ iotlab_data_proxy_deployment_scorpio_extract_data_command() {
 
   image_name=$(compose config --images scorpio-db)
 
-  docker run --env "POSTGRES_PASSWORD=password" --volume "$dump_path:$dump_path" --rm "$image_name" bash -c "
+  # See
+  # https://stackoverflow.com/questions/37038193/exclude-table-during-pg-restore
+  # for details on the `<(pg_restore --list …)` incantation.
+  #
+  # See
+  # https://stackoverflow.com/questions/53189581/pg-dump-without-setting-search-path
+  # for details on the `grep --invert-match 'SELECT pg_catalog.set_config'`
+  # incantation.
+  docker run --env "POSTGRES_PASSWORD=required-by-the-image-but-no-used-since-we-are-only-dumping-to-stdout" --volume "$dump_path:$dump_path" --rm "$image_name" bash -c "
        pg_restore --data-only --verbose \
            --use-list <(pg_restore --list '$dump_path' | grep ' TABLE DATA public $table_pattern ' | grep --invert-match ' TABLE DATA public $skip_table_pattern ') \
            '$dump_path' \
            --file -
-           " | grep -v 'SELECT pg_catalog.set_config'
+           " | grep --invert-match 'SELECT pg_catalog.set_config'
 
 }
 
@@ -290,7 +298,7 @@ iotlab_data_proxy_deployment_scorpio_import_data_command() {
   # src/import_data_command.sh
   # shellcheck shell=bash
 
-  show_tables_summary="${args[--show-tables-summary]}"
+  show_tables_summary="${args["--show-tables-summary"]:-0}"
 
   if [[ -t 0 ]]; then
   	(>&2 echo No input)
@@ -332,21 +340,21 @@ iotlab_data_proxy_deployment_scorpio_reset_tables_command() {
   # https://github.com/bashly-framework/bashly/tree/master/examples/repeatable-flag#readme
   eval "tables=(${args[--table]:-})"
 
-  if [[ "${args[--all]:-})" ]]; then
-  tables=(
-  contexts
-  csource
-  csourceinformation
-  entity
-  entitymap
-  flyway_schema_history
-  registry_subscriptions
-  spatial_ref_sys
-  subscriptions
-  temporalentity
-  temporalentityattrinstance
-  tenant
-  )
+  if [[ "${args[--all]:-}" ]]; then
+  	tables=(
+  		contexts
+  		csource
+  		csourceinformation
+  		entity
+  		entitymap
+  		flyway_schema_history
+  		registry_subscriptions
+  		spatial_ref_sys
+  		subscriptions
+  		temporalentity
+  		temporalentityattrinstance
+  		tenant
+  	)
   fi
 
   # shellcheck disable=SC2154

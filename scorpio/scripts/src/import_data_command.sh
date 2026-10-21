@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 
-show_tables_summary="${args[--show - tables - summary]:-0}"
+show_tables_summary="${args["--show-tables-summary"]:-0}"
 
 if [[ -t 0 ]]; then
 	(>&2 echo No input)
