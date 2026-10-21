@@ -8,7 +8,7 @@ services:
   grafana:
     # https://grafana.com/docs/grafana/latest/setup-grafana/installation/docker/
     # https://hub.docker.com/r/grafana/grafana/tags
-    image: grafana/grafana:${GRAFANA_VERSION:-latest}
+    image: grafana/grafana:${GRAFANA_VERSION:?}
     networks:
       # Grafana must be able to see the timescale database used by QuantumLeap
       - iotlab-data-proxy-data-vehicle

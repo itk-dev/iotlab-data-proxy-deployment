@@ -8,7 +8,7 @@ services:
   grafana:
     # https://grafana.com/docs/grafana/latest/setup-grafana/installation/docker/
     # https://hub.docker.com/r/grafana/grafana/tags
-    image: grafana/grafana:${GRAFANA_VERSION:-latest}
+    image: grafana/grafana:${GRAFANA_VERSION:?}
     restart: unless-stopped
     # Grafana must be able to read (and write) the SQLite database
     # id -u deploy: 1042

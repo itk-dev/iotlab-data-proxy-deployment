@@ -8,7 +8,7 @@ networks:
 services:
   quantumleap:
     # https://hub.docker.com/r/orchestracities/quantumleap/tags
-    image: orchestracities/quantumleap:${QUANTUMLEAP_VERSION:-latest}
+    image: orchestracities/quantumleap:${QUANTUMLEAP_VERSION:?}
     restart: unless-stopped
     environment:
       # https://quantumleap.readthedocs.io/en/latest/admin/configuration/
@@ -35,7 +35,7 @@ services:
       - quantumleap-timescale
 
   quantumleap-redis:
-    image: redis:${REDIS_VERSION:-6.2.3}
+    image: redis:${QUANTUMLEAP_REDIS_VERSION:?}
     restart: unless-stopped
     volumes:
       - ../.docker/data/quantumleap/redis:/data
@@ -44,7 +44,7 @@ services:
 
   quantumleap-timescale:
     # https://github.com/timescale/timescaledb-docker-ha/
-    image: timescale/timescaledb-ha:${TIMESCALE_VERSION:-pg18-oss}
+    image: timescale/timescaledb-ha:${QUANTUMLEAP_TIMESCALE_VERSION:?}
     restart: unless-stopped
     depends_on:
       quantumleap-timescale-db-init:

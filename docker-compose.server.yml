@@ -10,7 +10,7 @@ networks:
 
 services:
   phpfpm:
-    image: ghcr.io/itktechlab/iotlab-data-proxy:${DATA_PROXY_VERSION:-latest}
+    image: ghcr.io/itktechlab/iotlab-data-proxy:${DATA_PROXY_VERSION:?}
     restart: unless-stopped
     user: ${COMPOSE_USER:-deploy}
     networks:

@@ -30,6 +30,11 @@ vars:
   # Must match the network name used in the compose files
   DOCKER_DATA_VEHICLE_NETWORK: iotlab-data-proxy-data-vehicle
   APP_DB_PATH: .docker/data/app/app.db
+  DIRS:
+    - .
+    - scorpio
+    - quantumleap
+    - grafana
 
 tasks:
   default:
@@ -58,6 +63,13 @@ tasks:
             htpasswd -c {{.NGINX_HTPASSWD_PATH}}
 
           to create it.
+    cmds:
+      - for:
+          var: DIRS
+        task: compose
+        vars:
+          DIR: '{{.ITEM}}'
+          TASK_ARGS: config --quiet
 
   database:create:
     desc: Create empty app database if it does not already exist.
