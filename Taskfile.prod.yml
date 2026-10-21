@@ -66,3 +66,21 @@ tasks:
   compose:
     internal: true
     cmd: 'cd {{.DIR | default "."}} && {{.DOCKER_COMPOSE_SERVER}} {{.TASK_ARGS}}'
+
+  # Helper tasks to run compose commands for parts of the system
+  app:compose: &sub_compose
+    vars:
+      NAME: '{{.TASK | replace "prod:" "" | replace ":compose" "" }}'
+      DIR: '{{regexReplaceAll "^app$" .NAME "."}}'
+    desc: Run {{.NAME}} compose command (in {{.DIR}})
+    cmd:
+      task: compose
+      vars:
+        DIR:
+          ref: .DIR
+        TASK_ARGS:
+          ref: .CLI_ARGS
+
+  grafana:compose: *sub_compose
+  scorpio:compose: *sub_compose
+  quantumleap:compose: *sub_compose

@@ -100,6 +100,8 @@ services:
     networks:
       - app
       - frontend
+      # A hack to let Grafana see the development mail server …
+      - iotlab-data-proxy-data-vehicle
     ports:
       - "1025"
       - "8025"
