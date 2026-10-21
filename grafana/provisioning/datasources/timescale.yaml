@@ -5,12 +5,13 @@ apiVersion: 1
 datasources:
   - name: "QuantumLeap (timescale)"
     type: "grafana-postgresql-datasource"
-    url: "timescale:5432"
-    user: "quantumleap"
+    url: "quantumleap-timescale:5432"
+    user: "local_postgres"
     jsonData:
-      database: "quantumleap"
+      database: "local_postgres"
       sslmode: "disable"
+      timescaledb: true
     # https://grafana.com/docs/grafana/latest/administration/provisioning/#use-environment-variables
     secureJsonData:
-      password: "*"
+      password: "local_postgres"
     isDefault: false
