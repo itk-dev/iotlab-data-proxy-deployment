@@ -22,7 +22,6 @@ services:
       # Values for the Symfony app configuration
       DOCKER_HOST_DOMAIN: ${COMPOSE_DOMAIN:?}
       DEFAULT_URI: https://${COMPOSE_DOMAIN:?}
-      DATABASE_URL: ${DATABASE_URL:-sqlite:////app/var/data.db}
       APP_DATA_VEHICLES: |
         {
           "scorpio": {
