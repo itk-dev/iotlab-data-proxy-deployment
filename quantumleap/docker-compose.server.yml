@@ -46,9 +46,6 @@ services:
     # https://github.com/timescale/timescaledb-docker-ha/
     image: timescale/timescaledb-ha:${QUANTUMLEAP_TIMESCALE_VERSION:?}
     restart: unless-stopped
-    depends_on:
-      quantumleap-timescale-db-init:
-        condition: service_completed_successfully
     volumes:
       # https://www.w3tutorials.net/blog/how-to-create-user-database-in-script-for-docker-postgres/
       - ../quantumleap/01-init.sh:/docker-entrypoint-initdb.d/01-init.sh
@@ -63,12 +60,9 @@ services:
       # Grafana wants to connect to the database
       - iotlab-data-proxy-data-vehicle
       - quantumleap
-
-  # The timescale/timescaledb-ha image requires volumes with 1000:1000 ownership
-  # (see https://github.com/timescale/timescaledb-docker-ha/issues/620 for some details)
-  # Initialize volume with correct permissions (UID 1000:1000)
-  quantumleap-timescale-db-init:
-    image: alpine
-    volumes:
-      - ../.docker/data/quantumleap/timescale:/data
-    command: sh -c "chown -R 1000:1000 /data && chmod -R 700 /data"
+    # https://docs.docker.com/compose/how-tos/init-containers/#replace-the-one-shot-service-pattern
+    pre_start:
+      # The timescale/timescaledb-ha image requires volumes with 1000:1000 ownership
+      # (see https://github.com/timescale/timescaledb-docker-ha/issues/620 for some details)
+      # Initialize volume with correct permissions (UID 1000:1000)
+      - command: sh -c "chown -R 1000:1000 /home/postgres/pgdata && chmod -R 700 /home/postgres/pgdata"
