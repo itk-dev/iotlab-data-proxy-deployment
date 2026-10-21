@@ -10,18 +10,14 @@ vars:
 
 tasks:
   check:
-    desc: Check that Grafana database (SQlite file) exists.
-    preconditions:
-      - sh: test -f {{.GRAFANA_DB_PATH}}
-        msg: |
-          Cannot read file {{.GRAFANA_DB_PATH}}. Run
-
-            task grafana:database:reset
-
-          to create (or recreate) it.
+    desc: Check that Grafana compose setup is ready
+    deps:
+      - database:create
 
   start:
     desc: Start all Grafana containers
+    deps:
+      - database:create
     preconditions:
       - sh: test -f {{.GRAFANA_DB_PATH}}
         msg: If seems that {{.GRAFANA_DB_PATH}} is not a file.
@@ -55,24 +51,12 @@ tasks:
       vars:
         TASK_ARGS: exec grafana grafana cli
 
-  database:reset:
-    desc: Reset Grafana database.
-    prompt: Really reset Grafana database?
-    cmds:
-      # Remove volume with Grafana Sqlite database
-      - docker run --rm --volume $PWD:/app itkdev/php8.5-fpm:alpine sed --in-place '/# Cf\. environment variable GF_PATHS_DATA/{n;d;}' {{.COMPOSE_FILE}}
-      # Remove any existing database
-      - mkdir -p $(dirname "{{.GRAFANA_DB_PATH}}")
-      - rm -fr {{.GRAFANA_DB_PATH}} || true
-      # Start Grafana and let it create the default database
-      # The compose file requires a non-empty value for COMPOSE_DOMAIN, but the actual value is not important here.
-      - COMPOSE_DOMAIN=temp docker compose up --detach --wait grafana
-      # Copy the database out from the Grafana service
-      - COMPOSE_DOMAIN=temp docker compose cp grafana:/var/lib/grafana/grafana.db {{.TASKFILE_DIR}}/{{.GRAFANA_DB_PATH}}
-      # Reinsert volume with Grafana Sqlite database
-      - docker run --rm --volume $PWD:/app itkdev/php8.5-fpm:alpine sed --in-place '/# Cf\. environment variable GF_PATHS_DATA/a \      - {{.GRAFANA_DB_PATH}}:/var/lib/grafana/grafana.db' {{.COMPOSE_FILE}}
-      # Show file info
-      - file {{.GRAFANA_DB_PATH}}
+  database:create:
+    desc: Create empty Grafana database if it does not already exist.
+    cmd:
+      task: :sqlite:database:create
+      vars:
+        DB_PATH: '{{.GRAFANA_DB_PATH | replace "../" ""}}'
 
   plugins:update:
     desc: Update all plugins

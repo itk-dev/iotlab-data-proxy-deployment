@@ -10,7 +10,7 @@ networks:
 
 services:
   phpfpm:
-    image: ghcr.io/itktechlab/iotlab-data-proxy:latest
+    image: ghcr.io/itktechlab/iotlab-data-proxy:${DATA_PROXY_VERSION:-latest}
     restart: unless-stopped
     user: ${COMPOSE_USER:-deploy}
     networks:
@@ -18,17 +18,19 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
-      - PHP_MAX_EXECUTION_TIME=30
-      - PHP_MEMORY_LIMIT=128M
+      PHP_MAX_EXECUTION_TIME: 30
+      PHP_MEMORY_LIMIT: 128M
       # Values for the Symfony app configuration
-      - APP_SECRET=${APP_SECRET:?}
-      - DATABASE_URL=${DATABASE_URL:?}
-      - MAILER_FROM_ADDRESS=${MAILER_FROM_ADDRESS:?}
-      - MAILER_FROM_NAME=${MAILER_FROM_NAME:?}
-      - DEFAULT_URI=https://${COMPOSE_SERVER_DOMAIN:?}
-      - APP_DATA_VEHICLES=${APP_DATA_VEHICLES:?}
+      APP_SECRET: ${APP_SECRET:?}
+      DEFAULT_URI: https://${COMPOSE_SERVER_DOMAIN:?}
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////app/var/data.db}
+      MAILER_FROM_ADDRESS: ${MAILER_FROM_ADDRESS:?}
+      MAILER_FROM_NAME: ${MAILER_FROM_NAME:?}
+      APP_DATA_VEHICLES: ${APP_DATA_VEHICLES:?}
     volumes:
       - app:/app
+      # The SQLite database file
+      - .docker/data/app/app.db:/app/var/data.db
 
   nginx:
     image: nginxinc/nginx-unprivileged:alpine
