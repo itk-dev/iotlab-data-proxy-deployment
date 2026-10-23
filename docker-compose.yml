@@ -9,27 +9,8 @@ networks:
     internal: false
 
 services:
-  mariadb:
-    image: itkdev/mariadb:latest
-    networks:
-      - app
-    ports:
-      - "3306"
-    healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
-      start_period: 10s
-      interval: 10s
-      timeout: 5s
-      retries: 3
-    environment:
-      - MYSQL_ROOT_PASSWORD=password
-      - MYSQL_USER=db
-      - MYSQL_PASSWORD=db
-      - MYSQL_DATABASE=db
-      #- ENCRYPT=1 # Uncomment to enable database encryption.
-
   phpfpm:
-    image: ghcr.io/itktechlab/iotlab-data-proxy:latest
+    image: ghcr.io/itktechlab/iotlab-data-proxy:${DATA_PROXY_VERSION:?}
     user: ${COMPOSE_USER:-deploy}
     networks:
       - app
@@ -37,7 +18,7 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       PHP_MAX_EXECUTION_TIME: 30
-      PHP_MEMORY_LIMIT: 256M
+      PHP_MEMORY_LIMIT: 128M
       # Values for the Symfony app configuration
       DOCKER_HOST_DOMAIN: ${COMPOSE_DOMAIN:?}
       DEFAULT_URI: https://${COMPOSE_DOMAIN:?}
@@ -67,12 +48,10 @@ services:
             ]
           }
         }
-
-    depends_on:
-      mariadb:
-        condition: service_healthy
     volumes:
       - app:/app
+      # The SQLite database file
+      - .docker/data/app/app.db:/app/var/data.db
 
   nginx:
     image: nginxinc/nginx-unprivileged:alpine
@@ -97,10 +76,13 @@ services:
       NGINX_WEB_ROOT: /app/public
       NGINX_PORT: 8080
       NGINX_MAX_BODY_SIZE: 5M
-
-      NGINX_GRAFANA: grafana:3000
-      NGINX_SCORPIO: scorpio:9090
-      NGINX_QUANTUMLEAP: quantumleap:8668
+      # Values used in nginx configuration (.docker/templates/default.conf.template)
+      # The default value assumes Grafana is started with the compose setup in scorpio/docker-compose.server.yml.
+      NGINX_GRAFANA: ${NGINX_GRAFANA:-grafana:3000}
+      # The default value assumes Scorpio is started with the compose setup in scorpio/docker-compose.server.yml.
+      NGINX_SCORPIO: ${NGINX_SCORPIO:-scorpio:9090}
+      # The default value assumes QuantumLeap is started with the compose setup in quantumleap/docker-compose.server.yml.
+      NGINX_QUANTUMLEAP: ${NGINX_QUANTUMLEAP:-quantumleap:8668}
       NGINX_HEALTH_AUTH_BASIC_USER_FILE: ${NGINX_HEALTH_AUTH_BASIC_USER_FILE:-/etc/nginx/.htpasswd}
     labels:
       - "traefik.enable=true"
@@ -118,6 +100,8 @@ services:
     networks:
       - app
       - frontend
+      # A hack to let Grafana see the development mail server …
+      - iotlab-data-proxy-data-vehicle
     ports:
       - "1025"
       - "8025"

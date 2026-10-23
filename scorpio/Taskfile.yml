@@ -49,6 +49,14 @@ tasks:
       vars:
         TASK_ARGS: down --volumes
 
+  health:
+    desc: Show health
+    cmd:
+      task: curl
+      vars:
+        TASK_ARGS: |
+          http://localhost:9090/q/health
+
   quantumleap:subscription:create:
     desc: Create subscription to send all data to QuantumLeap
     cmd:

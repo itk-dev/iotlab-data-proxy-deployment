@@ -77,33 +77,13 @@ the steps. Run `task` to see the list of tasks and add `--dry` to a task invokat
 
 ### Grafana
 
-> [!CAUTION]
-> Special care must be taken to create the SQLite database for Grafana due to how Docker Composer volumes work. Run
->
-> ``` shell
-> task grafana:database:reset --yes
->   ```
->
-> to create (reset) the Grafana database.
->
-> After resetting the database, an admin user can sign in to Grafana
-> (<https://grafana.iotlab-data-proxy-deployment.local.itkdev.dk/>) with the default username and password and reset the
-> password (cf. [Sign in to
-> Grafana](https://grafana.com/docs/grafana/latest/setup-grafana/sign-in-to-grafana/#sign-in-to-grafana))
-
-1. Reset the Grafana database:
-
-   ``` shell
-   task grafana:database:reset --yes
-   ```
-
-2. Start Grafana:
+1. Start Grafana:
 
    ``` shell
    task grafana:start
    ```
 
-3. Reset the Grafana admin password:
+2. Reset the Grafana admin password:
 
    ``` shell
    task grafana:cli -- admin reset-admin-password --password-from-stdin

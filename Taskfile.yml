@@ -29,6 +29,12 @@ vars:
   NGINX_HTPASSWD_PATH: .docker/nginx.htpasswd
   # Must match the network name used in the compose files
   DOCKER_DATA_VEHICLE_NETWORK: iotlab-data-proxy-data-vehicle
+  APP_DB_PATH: .docker/data/app/app.db
+  DIRS:
+    - .
+    - scorpio
+    - quantumleap
+    - grafana
 
 tasks:
   default:
@@ -44,9 +50,10 @@ tasks:
       - task: compose:container:list-all
 
   check:
-    desc: Check that server compose setup is ready
+    desc: Check that compose setup is ready
     deps:
       - data-vehicles:create-network
+      - database:create
       - grafana:check
     preconditions:
       - sh: test -f {{.NGINX_HTPASSWD_PATH}}
@@ -56,6 +63,20 @@ tasks:
             htpasswd -c {{.NGINX_HTPASSWD_PATH}}
 
           to create it.
+    cmds:
+      - for:
+          var: DIRS
+        task: compose
+        vars:
+          DIR: '{{.ITEM}}'
+          TASK_ARGS: config --quiet
+
+  database:create:
+    desc: Create empty app database if it does not already exist.
+    cmd:
+      task: sqlite:database:create
+      vars:
+        DB_PATH: '{{.APP_DB_PATH}}'
 
   data-vehicles:start:
     desc: Start data vehicles
@@ -95,7 +116,7 @@ tasks:
   site:update:
     desc: Pull and restart app docker services. Update Symfony app.
     deps:
-      - data-vehicles:create-network
+      - check
     cmds:
       - task: compose
         vars:
@@ -106,6 +127,27 @@ tasks:
       - task: console
         vars:
           TASK_ARGS: doctrine:migrations:migrate --no-interaction
+
+  sqlite:database:create:
+    desc: Create empty SQLite database if it does not already exist (cf. https://stackoverflow.com/a/51455470)
+    requires:
+      vars:
+        - DB_PATH
+    # Load environment to get the proper docker image version
+    dotenv:
+      - .env.docker.local
+      - .env
+    cmds:
+      - |
+        if [ ! -f "{{.DB_PATH}}" ]; then
+          mkdir -p $(dirname "{{.DB_PATH}}")
+          rm -fR "{{.DB_PATH}}"
+          docker run --rm --volume $PWD:/app --workdir /app --entrypoint sqlite3 "ghcr.io/itktechlab/iotlab-data-proxy:${DATA_PROXY_VERSION:-latest}" "{{.DB_PATH}}" "VACUUM;"
+          echo "SQLite database {{.DB_PATH}} created: "
+        else
+          echo "SQLite database {{.DB_PATH}} already exists: "
+        fi
+        ls -l "{{.DB_PATH}}"
 
   compose:container:list-all:
     desc: List all containers (app and data vehicles)
@@ -176,10 +218,11 @@ tasks:
         vars:
           TASK_ARGS: down
       - for:
+          - app
           - grafana
           - redis
           - scorpio
-          - timescale
+          - quantumleap
         cmd: rm -fr .docker/data/{{.ITEM}}
 
   # Helper tasks
