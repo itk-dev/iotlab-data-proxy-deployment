@@ -2,6 +2,12 @@
 
 We use a script, `iotlab-data-proxy-deployment-scorpio`, to load data into the Scorpio database.
 
+First, build the script:
+
+```shell name=build
+task --taskfile scripts/Taskfile.yml build
+```
+
 ```shell name=do-struff
 ./scripts/iotlab-data-proxy-deployment-scorpio reset-tables --table contexts
 ./scripts/iotlab-data-proxy-deployment-scorpio extract-data ./dumps/scorpio-tenant-aarhus-kommune-db-full.dump --table=contexts | ./scripts/iotlab-data-proxy-deployment-scorpio import-data

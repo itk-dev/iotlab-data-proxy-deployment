@@ -24,5 +24,8 @@ fi
 for table in "${tables[@]}"; do
 	# https://www.postgresql.org/docs/current/sql-truncate.html
 	docker compose --project-name iotlab-data-proxy-deployment-scorpio \
-		exec --no-TTY scorpio-db bash -c 'psql --dbname "$POSTGRES_DB" --username "$POSTGRES_USER" --echo-all --command "TRUNCATE '"$table"' CASCADE"'
+		exec --no-TTY scorpio-db bash -c 'PGPASSWORD=$SCORPIO_POSTGRES_PASSWORD psql --dbname "$SCORPIO_POSTGRES_DATABASE" --username "$SCORPIO_POSTGRES_USERNAME" --echo-all --command "TRUNCATE '"$table"' CASCADE"'
+
+	docker compose --project-name iotlab-data-proxy-deployment-scorpio \
+		exec --no-TTY scorpio-db printenv
 done
