@@ -1,0 +1,86 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: "3"
+
+vars:
+  DOCKER_COMPOSE_DEV: '{{.TASK_DOCKER_COMPOSE_DEV | default "docker compose"}}'
+
+tasks:
+  start:
+    desc: Start dev setup
+    deps:
+      - check
+    cmds:
+      - for:
+          var: DIRS
+        task: compose
+        vars:
+          DIR: "{{.ITEM}}"
+          TASK_ARGS: up --detach
+      # Update the app
+      - task: compose
+        vars:
+          TASK_ARGS: exec phpfpm bin/console doctrine:migrations:migrate --no-interaction
+      - task: compose
+        vars:
+          TASK_ARGS: exec phpfpm bin/console cache:clear
+
+  stop:
+    desc: Stop dev setup
+    prompt: Really stop all dev containers?
+    cmd:
+      for:
+        var: DIRS
+      task: compose
+      vars:
+        DIR: "{{.ITEM}}"
+        TASK_ARGS: stop
+
+  restart:
+    desc: Restart dev setup
+    cmds:
+      - task: stop
+      - task: start
+
+  status:
+    desc: Show status for all dev containers
+    cmd:
+      for:
+        var: DIRS
+      task: compose
+      vars:
+        DIR: "{{.ITEM}}"
+        TASK_ARGS: ps
+
+  check:
+    desc: Check that dev compose setup is ready, i.e. that `.env` files are in place and that `{{.DOCKER_COMPOSE_DEV}}` can succesfully run compose setups
+    cmds:
+      - for:
+          var: DIRS
+        task: compose
+        vars:
+          DIR: "{{.ITEM}}"
+          TASK_ARGS: config --quiet
+      - task: :check
+
+  compose:
+    internal: true
+    cmd: 'cd {{.DIR | default "."}} && {{.DOCKER_COMPOSE_DEV}} {{.TASK_ARGS}}'
+
+  # Helper tasks to run compose commands for parts of the system
+  app:compose: &sub_compose
+    vars:
+      NAME: '{{.TASK | replace "dev:" "" | replace ":compose" "" }}'
+      DIR: '{{regexReplaceAll "^app$" .NAME "."}}'
+    desc: Run {{.NAME}} compose command (in {{.DIR}})
+    cmd:
+      task: compose
+      vars:
+        DIR:
+          ref: .DIR
+        TASK_ARGS:
+          ref: .CLI_ARGS
+
+  grafana:compose: *sub_compose
+  scorpio:compose: *sub_compose
+  quantumleap:compose: *sub_compose

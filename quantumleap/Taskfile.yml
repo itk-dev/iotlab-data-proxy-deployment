@@ -51,11 +51,12 @@ tasks:
       # Run the parent "compose" task
       task: :compose
       vars:
-        TASK_ARGS: --env-file {{.TASKFILE_DIR}}/../.env --project-name {{.COMPOSE_PROJCET_NAME}} --project-directory {{.TASKFILE_DIR}} {{.TASK_ARGS}}
+        TASK_ARGS: --project-name {{.COMPOSE_PROJECT_NAME | default "iotlab-data-proxy-deployment-quantumleap" }} {{.TASK_ARGS}}
 
   curl:
     internal: true
     desc: Run curl command in QuantumLeap container
-    cmd: |
-      docker compose --project-name {{.COMPOSE_PROJECT_NAME | default "iotlab-data-proxy-deployment-quantumleap" }} exec quantumleap \
-      curl --silent --show-error {{.TASK_ARGS}}
+    cmd:
+      task: compose
+      vars:
+        TASK_ARGS: exec quantumleap curl --silent --show-error {{.TASK_ARGS}}
