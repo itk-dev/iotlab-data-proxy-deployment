@@ -306,11 +306,11 @@ iotlab_data_proxy_deployment_scorpio_import_data_command() {
   fi
 
   docker compose --project-name iotlab-data-proxy-deployment-scorpio \
-  	exec --no-TTY scorpio-db bash -c 'psql --dbname "$POSTGRES_DB" --username "$POSTGRES_USER"'
+  	exec --no-TTY scorpio-db bash -c 'PGPASSWORD=$SCORPIO_POSTGRES_PASSWORD psql --dbname "$SCORPIO_POSTGRES_DATABASE" --username "$SCORPIO_POSTGRES_USERNAME"'
 
   if [[ "$show_tables_summary" ]]; then
   	docker compose --project-name iotlab-data-proxy-deployment-scorpio \
-  		exec --no-TTY scorpio-db bash -c 'psql --dbname "$POSTGRES_DB" --username "$POSTGRES_USER"' <<'SQL'
+  		exec --no-TTY scorpio-db bash -c 'PGPASSWORD=$SCORPIO_POSTGRES_PASSWORD psql --dbname "$SCORPIO_POSTGRES_DATABASE" --username "$SCORPIO_POSTGRES_USERNAME"' <<'SQL'
 -- https://stackoverflow.com/a/2611745
 
 WITH    tbl AS (

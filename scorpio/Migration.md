@@ -5,7 +5,7 @@ We use a script, `iotlab-data-proxy-deployment-scorpio`, to load data into the S
 First, build the script:
 
 ```shell name=build
-task --taskfile scripts/Taskfile.yml build
+task --taskfile scripts/Taskfile.yml build --force
 ```
 
 ```shell name=do-struff
@@ -15,14 +15,14 @@ task --taskfile scripts/Taskfile.yml build
 ```
 
 ```shell name=show-contexts
-docker compose --project-name iotlab-data-proxy-deployment-scorpio exec --no-TTY scorpio-db bash -c 'psql --dbname "$POSTGRES_DB" --username "$POSTGRES_USER"' <<'SQL'
+docker compose --project-name iotlab-data-proxy-deployment-scorpio exec --no-TTY scorpio-db bash -c 'psql --dbname "$SCORPIO_POSTGRES_DATABASE" --username "$SCORPIO_POSTGRES_USERNAME"' <<'SQL'
 \x
 SELECT * FROM contexts
 SQL
 ```
 
 ```shell name=show-entity
-docker compose --project-name iotlab-data-proxy-deployment-scorpio exec --no-TTY scorpio-db bash -c 'psql --dbname "$POSTGRES_DB" --username "$POSTGRES_USER"' <<'SQL'
+docker compose --project-name iotlab-data-proxy-deployment-scorpio exec --no-TTY scorpio-db bash -c 'psql --dbname "$SCORPIO_POSTGRES_DATABASE" --username "$SCORPIO_POSTGRES_USERNAME"' <<'SQL'
 \x
 SELECT * FROM entity
 SQL

@@ -30,9 +30,8 @@ tasks:
       #   vars:
       #     TASK_ARGS: --file {{.TASKFILE_DIR}}/docker-compose.yml --file {{.TASKFILE_DIR}}/docker-compose.migrate.yml {{.TASK_ARGS}} up scorpio-db
 
-# https://gis.stackexchange.com/questions/278233/postgis-functions-do-not-exist-even-when-public-is-in-the-search-path
-# https://stackoverflow.com/questions/53189581/pg-dump-without-setting-search-path
-
+  # https://gis.stackexchange.com/questions/278233/postgis-functions-do-not-exist-even-when-public-is-in-the-search-path
+  # https://stackoverflow.com/questions/53189581/pg-dump-without-setting-search-path
 
   # https://stackoverflow.com/questions/37038193/exclude-table-during-pg-restore
   database:restore:data:
@@ -45,7 +44,6 @@ tasks:
         TASK_ARGS: exec --no-TTY scorpio-db bash -c 'pg_restore --data-only --dbname "$POSTGRES_DB" --username "$POSTGRES_USER" --verbose --use-list <(pg_restore --list /dumps/scorpio-tenant-aarhus-kommune-db-full.dump | grep -v " TABLE DATA public temporalentityattrinstance ") /dumps/scorpio-tenant-aarhus-kommune-db-full.dump'
         # TASK_ARGS: exec --no-TTY scorpio-db bash -c 'pg_restore --dbname "$POSTGRES_DB" --username "$POSTGRES_USER" --verbose --use-list <(pg_restore --list /dumps/scorpio-tenant-aarhus-kommune-db-full.dump | grep -v " TABLE DATA public temporalentityattrinstance ") /dumps/scorpio-tenant-aarhus-kommune-db-full.dump'
         # TASK_ARGS: exec --no-TTY scorpio-db bash -c 'pg_restore --schema-only --file - --username "$POSTGRES_USER" --verbose --use-list <(pg_restore --list /dumps/scorpio-tenant-aarhus-kommune-db-full.dump | grep -v " TABLE DATA public temporalentityattrinstance ") /dumps/scorpio-tenant-aarhus-kommune-db-full.dump'
-
 
         # https://stackoverflow.com/questions/53189581/pg-dump-without-setting-search-path
   database:restore:schema:
