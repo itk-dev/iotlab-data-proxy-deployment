@@ -4,6 +4,15 @@ ITK Dev deployment for the [IoTLab Data proxy](https://github.com/ITKTechLab/iot
 
 See [Installation](#installation) for instructions on how the install this project.
 
+See [quantumleap/Migration.md](quantumleap/Migration.md) for details on migrating QuantumLeap data.
+
+> [!NOTE]
+> Some challenges we're facing:
+>
+> * "[timescale/timescaledb-ha:pg18-oss does not include timescale
+>   extension](https://github.com/timescale/timescaledb-docker/issues/363)"
+> * The `md_ets_metadata` table is missing in the QuantumLeap data export
+
 The setup consists of four docker compose setups:
 
 1. The main (Symfony) app with nginx (<https://iotlab-data-proxy-deployment.local.itkdev.dk/>)

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -o errexit -o errtrace -o noclobber -o nounset -o pipefail
+IFS=$'\n\t'
+
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+script_name=$(basename "${BASH_SOURCE[0]}")
+project_dir=$(cd "$(dirname "$script_dir")" && pwd)
+bold=$(tput -Txterm-256color bold)
+normal=$(tput -Txterm-256color sgr0)
+
+dir="${1:-}"
+
+if [[ -z "$dir" ]]; then
+  exit 1
+fi
+
+if [[ ! -d "$dir" ]]; then
+  exit 1
+fi
+
+for f in "$dir"/*.csv; do
+  # echo "$f"
+  filename=$(basename "$f")
+  table_name=${filename/.csv}
+
+  echo "$f -> $table_name"
+
+  cat "$f" | ./scripts/iotlab-data-proxy-deployment-quantumleap import-csv "$table_name"
+
+  # exit 1
+
+done

@@ -1,0 +1,123 @@
+name: iotlab-data-proxy-deployment-quantumleap
+help: Helper for importing data
+version: 0.1.0
+
+commands:
+  - name: extract-data
+    help: Extract data form PostgreSQL dump generated with pg_dump (https://www.postgresql.org/docs/current/app-pgdump.html)
+
+    args:
+      - name: path
+        required: true
+        help: Path to dump file
+
+    flags:
+      - long: --table
+        arg: name
+        repeatable: true
+        help: Include table
+        conflicts: [--skip-table]
+        allowed: &quantumleap_table_names
+          - etaccelerometer-sensor
+          - etai-people-counter
+          - etai-sensor
+          - etalarm-button
+          - etambientobserved
+          - etanemometer
+          - etboat-counter
+          - etbuilding
+          - etbutton-board
+          - etdemographicobserved
+          - etdeos-teo
+          - etdesk-sensor
+          - etdistance-sensor
+          - etelectricity-meter
+          - etenviromental-sensor
+          - etfield-tester
+          - etframecount
+          - etgps-tracker
+          - ethallmonitor
+          - etheater-meter
+          - etiaq-sensor
+          - etindoor-climate-sensor
+          - etiotdevice
+          - etitknap
+          - etleak-sensor
+          - etlifebuoy-sensor
+          - etmagnrt-sensor
+          - etmetadata
+          - etoccupancy-sensor
+          - etodor-sensor
+          - etoutdoor-clima-sensor
+          - etoutdoor-climate-sensor
+          - etoutdoor-people-counter
+          - etparking-sensor
+          - etpeople-counter
+          - etpeoplecounter
+          - etpir-sensor
+          - etportablesocket
+          - etpost-sensor
+          - etrefrigerator-sensor
+          - etroom
+          - etsmart-button
+          - etsmartplug-sensor
+          - etsoil-temperature-and-moisture-sensor
+          - etsoil-temperature-moisture-sensor
+          - etsoundlevel-sensor
+          - ettemperature-sensor
+          - etwater-meter
+          - etwater-temperature-sensor
+          - etweather-station
+          - etweatherobservation
+          - etweatherobserved
+          - etweatherstation
+
+      - long: --skip-table
+        arg: name
+        repeatable: true
+        help: Skip table
+        conflicts: [--table]
+        allowed: *quantumleap_table_names
+
+    examples:
+      - iotlab-data-proxy-deployment-quantumleap extract-data ./dumps/quantumleap-tenant-aarhus-kommune-db-full.dump --table=entity
+      - iotlab-data-proxy-deployment-quantumleap extract-data ./dumps/quantumleap-tenant-aarhus-kommune-db-full.dump --skip-table=temporalentityattrinstance
+
+  - name: import-data
+    help: Import data from stdin
+
+    flags:
+      - long: --show-tables-summary
+        help: If set, a table summary (number of rows) is shown after importing data
+
+  - name: import-csv
+    help: Import CSV from stdin
+
+    args:
+      - name: table
+        required: true
+        help: Table name
+
+    flags:
+      - long: --schema
+        arg: schema
+        default: public
+
+  - name: reset-tables
+    help: Reset database tables
+
+    flags:
+      - long: --table
+        arg: name
+        repeatable: true
+        help: Table to reset
+        allowed: *quantumleap_table_names
+        conflicts: [--all]
+
+      - long: --schema
+        arg: schema
+        default: public
+
+      - long: --all
+        help: Reset all tables
+        conflicts: [--table]

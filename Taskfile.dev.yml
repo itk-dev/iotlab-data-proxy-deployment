@@ -42,6 +42,16 @@ tasks:
       - task: stop
       - task: start
 
+  pull:
+    desc: Pull all docker images
+    cmd:
+      for:
+        var: DIRS
+      task: compose
+      vars:
+        DIR: "{{.ITEM}}"
+        TASK_ARGS: pull
+
   status:
     desc: Show status for all dev containers
     cmd:
