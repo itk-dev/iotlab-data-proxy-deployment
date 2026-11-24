@@ -3,7 +3,7 @@
 version: "3"
 
 vars:
-  DOCKER_COMPOSE_SERVER: '{{.TASK_DOCKER_COMPOSE_SERVER | default "itkdev-docker-compose-server"}}'
+  DOCKER_COMPOSE_PROD: '{{.TASK_DOCKER_COMPOSE_PROD | default "itkdev-docker-compose-server"}}'
 
 tasks:
   start:
@@ -42,6 +42,16 @@ tasks:
       - task: stop
       - task: start
 
+  pull:
+    desc: Pull all docker images
+    cmd:
+      for:
+        var: DIRS
+      task: compose
+      vars:
+        DIR: "{{.ITEM}}"
+        TASK_ARGS: pull
+
   status:
     desc: Show status for all prod containers
     cmd:
@@ -52,8 +62,15 @@ tasks:
         DIR: "{{.ITEM}}"
         TASK_ARGS: ps
 
+  env:create:
+    desc: Create .env files from examples
+    cmd:
+      for:
+        var: DIRS
+      cmd: cp -u {{.ITEM}}/.env.example {{.ITEM}}/.env.docker.local
+
   check:
-    desc: Check that server compose setup is ready, i.e. that `.env.docker.local` files are in place and that `{{.DOCKER_COMPOSE_SERVER}}` can succesfully run compose setups
+    desc: Check that prod compose setup is ready, i.e. that `.env.docker.local` files are in place and that `{{.DOCKER_COMPOSE_PROD}}` can succesfully run compose setups
     cmds:
       - for:
           var: DIRS
@@ -65,7 +82,7 @@ tasks:
 
   compose:
     internal: true
-    cmd: 'cd {{.DIR | default "."}} && {{.DOCKER_COMPOSE_SERVER}} {{.TASK_ARGS}}'
+    cmd: 'cd {{.DIR | default "."}} && {{.DOCKER_COMPOSE_PROD}} {{.TASK_ARGS}}'
 
   # Helper tasks to run compose commands for parts of the system
   app:compose: &sub_compose

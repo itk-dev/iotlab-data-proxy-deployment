@@ -2,7 +2,14 @@
 
 ITK Dev deployment for the [IoTLab Data proxy](https://github.com/ITKTechLab/iotlab-data-proxy).
 
-See [Production](#production) for details on the production setup.
+See [Installation](#installation) for instructions on how the install this project.
+
+> [!NOTE]
+> Some challenges we're facing:
+>
+> * "[timescale/timescaledb-ha:pg18-oss does not include timescale
+>   extension](https://github.com/timescale/timescaledb-docker/issues/363)"
+> * The `md_ets_metadata` table is missing in the QuantumLeap data export
 
 The setup consists of four docker compose setups:
 
@@ -40,53 +47,134 @@ Health endpoints in the data vehicles are using basic auth rather that using the
 
 ## Installation
 
-This section shows all steps needed to install the setup. A Taskfile is provided to make it easier to perform some of
-the steps. Run `task` to see the list of tasks and add `--dry` to a task invokation to see what is actually done (e.g.
-`task data-vehicles:start --dry`).
+The first thing to do is to create `.docker/nginx.htpasswd` with username and password for data vehicle health
+endpoints, e.g.
 
-1. Copy `.env.example` to `.env` and edit as needed:
+``` shell
+htpasswd -cb .docker/nginx.htpasswd health an-apple-a-day-…
+```
+
+Now we're ready for [a development installation](#development) or [a production installation](#production).
+
+### Development
+
+For development the following files are needed:
+
+``` text
+.
+├── .env
+├── docker-compose.yml
+├── grafana
+│   ├── .env
+│   └── docker-compose.yml
+├── quantumleap
+│   ├── .env
+│   └── docker-compose.yml
+└── scorpio
+    ├── .env
+    └── docker-compose.yml
+```
+
+First, run
+
+``` shell
+task dev:env:create
+```
+
+to create the `.env` files based on `.env.example` files (existing files _will not_ be overwritten).
+
+Check the content of the `.env` files and make any changes to match your setup.
+
+Run
+
+``` shell
+task dev:check
+```
+
+to check that all required variables have been defined in the `.env` files.
+
+When all configuration is in place, all containers can be started by running
+
+``` shell
+task dev:start
+```
+
+### Production
+
+For production we use [`itkdev-docker-compose-server`](https://github.com/itk-devops/devops_itkdev-docker-server) and
+hence `docker-compose.server.yml` and `.env.docker.local` in all folders containing a docker compose setup, i.e. the
+following files are needed:
+
+``` text
+.
+├── .env.docker.local
+├── docker-compose.server.yml
+├── grafana
+│   ├── .env.docker.local
+│   └── docker-compose.server.yml
+├── quantumleap
+│   ├── .env.docker.local
+│   └── docker-compose.server.yml
+└── scorpio
+    ├── .env.docker.local
+    └── docker-compose.server.yml
+```
+
+First, run
+
+``` shell
+task prod:env:create
+```
+
+to create the `.env.docker.local` files based on `.env.example` files (existing files _will not_ be overwritten).
+
+Edit the `.env.docker.local` files and set any variables required for production.
+
+Run
+
+``` shell
+task prod:check
+```
+
+to check that `itkdev-docker-server` can be run. Notice that `prod:check` also performs additional checks to ensure that
+everything is ready for production.
+
+After the initial configuration is defined, run
+
+``` shell
+task prod:start
+```
+
+to start all containers.
+
+Additional tasks can be used to manage the project on the server:
+
+``` text
+prod:check    -- Check that server compose setup is ready
+prod:restart  -- Restart prod setup
+prod:start    -- Start prod setup
+prod:status   -- Show status for all prod containers
+prod:stop     -- Stop prod setup
+```
+
+For more fine-grained control, run `itkdev-docker-server` directly.
+
+### Post installation
+
+> [!NOTE]
+> The examples in this section use `task dev:…`, but for production `task prod:…` must be used.
+
+1. Create an app admin user and sign in:
 
    ``` shell
-   cp --interactive .env.example .env
-   ```
-
-2. Create `.docker/nginx.htpasswd` with username and password for data vehicle health endpoints, e.g.
-
-   ``` shell
-   htpasswd -cb .docker/nginx.htpasswd health an-apple-a-day-…
-   ```
-
-3. Start data vehicles:
-
-   ``` shell
-   task data-vehicles:start
-   ```
-
-4. Start the app:
-
-   ``` shell
-   task site:update
-   ```
-
-5. Create an app admin user and sign in:
-
-   ``` shell
-   docker compose exec phpfpm php bin/console app:user:create admin@example.localhost --role ROLE_ADMIN
-   docker compose exec phpfpm php bin/console app:user:login admin@example.localhost
-   ```
-
-### Grafana
-
-1. Start Grafana:
-
-   ``` shell
-   task grafana:start
+   task dev:app:compose -- exec phpfpm php bin/console app:user:create admin@example.localhost --role ROLE_ADMIN
+   task dev:app:compose -- exec phpfpm php bin/console app:user:login admin@example.localhost
    ```
 
 2. Reset the Grafana admin password:
 
    ``` shell
-   task grafana:cli -- admin reset-admin-password --password-from-stdin
+   task dev:grafana:compose -- exec grafana grafana cli admin reset-admin-password --password-from-stdin
    ```
 
 ## Tying it all together
@@ -251,57 +339,3 @@ architecture-beta
 ```
 
 All data for data vehicles and Grafana is stored in the `.docker/data` folder.
-
-## Production
-
-For production we use [`itkdev-docker-compose-server`](https://github.com/itk-devops/devops_itkdev-docker-server) and
-hence `docker-compose.server.yml` and `.env.docker.local` in all folders containing a docker compose setup, i.e. the
-following files are needed:
-
-``` text
-.
-├── .env.docker.local
-├── docker-compose.server.yml
-├── grafana
-│   ├── .env.docker.local
-│   └── docker-compose.server.yml
-├── quantumleap
-│   ├── .env.docker.local
-│   └── docker-compose.server.yml
-└── scorpio
-    ├── .env.docker.local
-    └── docker-compose.server.yml
-```
-
-Start by creating `.env.docker.local` containing something like
-
-``` dotenv
-COMPOSE_PROJECT_NAME=iotlab-data-proxy-deployment
-COMPOSE_SERVER_DOMAIN=iotlab-data-proxy-deploymenti.server.com
-```
-
-and then create the rest of the `.env.docker.local` files. The ones in `scorpio/` and `quantumleap/` must contain select
-environment variables from `.env.example`, and all three should define a unique value for `COMPOSE_PROJECT_NAME`.
-
-Run `task prod:check` to check that they are in place and that `itkdev-docker-server` can be run. Notice that
-`prod:check` also performs additional checks to ensure that everything is ready for production.
-
-After the initial configuration is defined, run
-
-``` shell
-task prod:start
-```
-
-to start all containers.
-
-Additional tasks can be used to manage the project on the server:
-
-``` text
-prod:check    -- Check that server compose setup is ready
-prod:restart  -- Restart prod setup
-prod:start    -- Start prod setup
-prod:status   -- Show status for all prod containers
-prod:stop     -- Stop prod setup
-```
-
-For more fine-grained control, run `itkdev-docker-server` directly.

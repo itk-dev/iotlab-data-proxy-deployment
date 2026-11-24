@@ -34,6 +34,7 @@ services:
       - quantumleap-timescale
 
   quantumleap-redis:
+    # https://hub.docker.com/_/redis/tags
     image: redis:${QUANTUMLEAP_REDIS_VERSION:?}
     volumes:
       - ../.docker/data/quantumleap/redis:/data
@@ -41,7 +42,10 @@ services:
       - quantumleap
 
   quantumleap-timescale:
+    # https://hub.docker.com/r/timescale/timescaledb-ha/tags
     image: timescale/timescaledb-ha:${QUANTUMLEAP_TIMESCALE_VERSION:?}
+    ports:
+      - "5432:5432"
     volumes:
       # https://www.w3tutorials.net/blog/how-to-create-user-database-in-script-for-docker-postgres/
       - ../quantumleap/01-init.sh:/docker-entrypoint-initdb.d/01-init.sh
@@ -62,3 +66,5 @@ services:
       # (see https://github.com/timescale/timescaledb-docker-ha/issues/620 for some details)
       # Initialize volume with correct permissions (UID 1000:1000)
       - command: sh -c "chown -R 1000:1000 /home/postgres/pgdata && chmod -R 700 /home/postgres/pgdata"
+    # https://stackoverflow.com/a/58806511
+    command: ["postgres", "-c", "log_statement=all"]
