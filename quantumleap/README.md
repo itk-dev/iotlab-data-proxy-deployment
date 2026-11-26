@@ -2,6 +2,110 @@
 
 * QuantumLeap with [Timescale](https://quantumleap.readthedocs.io/en/latest/admin/timescale/) database.
 
+## Restore data from dump
+
+1. Import data from dump into `mtaarhus-kommune` schema:
+
+   ``` shell name=restore-0-python
+   # ./dumps/quantumleap-mtaarhus-kommune-data-20260929-135332.zip \
+
+   python3 ./quantumleap-restore/restore_quantumleap_db.py --container=iotlab-data-proxy-deployment-quantumleap-quantumleap-timescale-1 \
+     ./dumps/quantumleap-mtaarhus-kommune-data-20261124-140555.zip \
+     --database=local_postgres \
+     --user=local_postgres \
+     --replace \
+     --table=etaccelerometer-sensor \
+     --table=etweatherobservation
+   ```
+
+2. Update table owner to `local_postgres`
+
+   ``` shell name=restore-1-postgres-admin-update-owner
+   docker compose exec --no-TTY quantumleap-timescale bash -c 'psql --echo-all --dbname "$QUANTUMLEAP_POSTGRES_DATABASE"' <<'EOF'
+
+   \dt+;
+
+   SELECT USER;
+
+   \du+;
+
+   DO
+   $$
+   DECLARE
+      table_record regclass;
+   BEGIN
+     FOR table_record IN
+      -- https://www.postgresql.org/docs/current/functions-matching.html#FUNCTIONS-POSIX-REGEXP
+      SELECT FORMAT('"%s"."%s"', table_schema, table_name) FROM information_schema.tables WHERE table_schema = 'mtaarhus-kommune'
+     LOOP
+       EXECUTE format('ALTER TABLE %s OWNER TO %s', table_record, 'local_postgres');
+     END LOOP;
+   END;
+   $$;
+
+   \dt+;
+
+   EOF
+   ```
+
+3. Move tables from `mtaarhus-kommune` schema to `public`:
+
+   ``` shell name=restore-2-postgres-admin-move-tables
+   docker compose exec --no-TTY quantumleap-timescale bash -c 'psql --echo-all --dbname "$QUANTUMLEAP_POSTGRES_DATABASE"' <<'EOF'
+
+   \dt+;
+
+   -- https://dba.stackexchange.com/a/237854
+   DO
+   $$
+   DECLARE
+      table_record regclass;
+   BEGIN
+     FOR table_record IN
+      SELECT FORMAT('"%s"."%s"', table_schema, table_name) FROM information_schema.tables WHERE table_schema = 'mtaarhus-kommune'
+     LOOP
+       EXECUTE format('ALTER TABLE %s SET SCHEMA public', table_record);
+     END LOOP;
+   END;
+   $$;
+
+   \dt+;
+
+   EOF
+   ```
+
+4. Update QuantumLead table metadata:
+
+   ``` shell name=restore-3-postgres-admin-update-metadata
+   docker compose exec --no-TTY quantumleap-timescale bash -c 'psql --echo-all --dbname "$QUANTUMLEAP_POSTGRES_DATABASE"' <<'EOF'
+
+   UPDATE md_ets_metadata SET table_name = REGEXP_REPLACE(table_name, '^"mtaarhus-kommune"\.', '');
+   SELECT * FROM md_ets_metadata;
+
+   EOF
+   ```
+
+5. Clean up QuantumLeap metadata:
+
+   ``` shell name=restore-4-postgres-metadata-cleanup
+   docker compose exec --no-TTY quantumleap-timescale bash -c 'PGPASSWORD=$QUANTUMLEAP_POSTGRES_PASSWORD psql --echo-all --dbname "$QUANTUMLEAP_POSTGRES_DATABASE" --username "$QUANTUMLEAP_POSTGRES_USERNAME"' <<'EOF'
+   DELETE FROM public.md_ets_metadata WHERE table_name IN (
+       '"etfall-detection-sensoe"',
+       '"etfall-detection-sensor"'
+   );
+
+   SELECT * FROM public.md_ets_metadata;
+   EOF
+   ```
+
+6. Check that QuantumLeap responds:
+
+   ```shell name=restore-5-quantumleap-api-test
+   docker compose --project-name iotlab-data-proxy-deployment-quantumleap exec quantumleap curl --silent --show-error http://localhost:8668/v2/entities
+   ```
+
+---
+
 <https://quantumleap.readthedocs.io/en/latest/user/using/#data-insertion>
 
 ``` shell name=example-notity
@@ -63,7 +167,7 @@ SELECT * FROM public.md_ets_metadata;
 EOF
 ```
 
-``` shell name=postgres-metadata-cleanup
+``` shell name=old-postgres-metadata-cleanup
 docker compose exec --no-TTY quantumleap-timescale bash -c 'PGPASSWORD=$QUANTUMLEAP_POSTGRES_PASSWORD psql --echo-all --dbname "$QUANTUMLEAP_POSTGRES_DATABASE" --username "$QUANTUMLEAP_POSTGRES_USERNAME"' <<'EOF'
 DELETE FROM public.md_ets_metadata WHERE table_name IN (
     '"mtaarhus-kommune"."etfall-detection-sensoe"',
@@ -135,7 +239,7 @@ docker compose exec quantumleap-timescale bash -c 'PGPASSWORD=$QUANTUMLEAP_POSTG
 <https://github.com/orchestracities/ngsi-timeseries-api/blob/master/src/translators/sql_translator.py#L736>
 
 
-``` shell name=python-restore
+``` shell name=temp-python-restore
 python3 ./quantumleap-restore/restore_quantumleap_db.py --container=iotlab-data-proxy-deployment-quantumleap-quantumleap-timescale-1 ./dumps/quantumleap-mtaarhus-kommune-data-20260929-135332.zip --replace
 ```
 

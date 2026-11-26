@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+set -o errexit -o errtrace -o noclobber -o nounset -o pipefail
+IFS=$'\n\t'
+
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+project_dir=$(cd "$(dirname "$script_dir")" && pwd)
+bold=$(tput -Txterm-256color bold)
+normal=$(tput -Txterm-256color sgr0)
+
+cd "$project_dir"
+
+container_id=iotlab-data-proxy-deployment-quantumleap-quantumleap-timescale-1
+# dump_file_path=./dumps/quantumleap-mtaarhus-kommune-data-20261124-140555.zip
+dump_file_path=./dumps/quantumleap-mtaarhus-kommune-data-20260929-135332.zip
+restore_script_path=./quantumleap-restore/restore_quantumleap_db.py
+database_name=local_postgres
+database_user=local_postgres
+
+section() {
+    echo "${bold}$*${normal}"
+    echo
+}
+
+restore_data() {
+    section "Restoring QuantumLeap database from $dump_file_path"
+
+    python3 "$restore_script_path" \
+        --container="$container_id" \
+        "$dump_file_path" \
+        --database="$database_name" \
+        --user="$database_user" \
+        --replace \
+        --table=etaccelerometer-sensor
+
+    docker exec --interactive "$container_id" psql --echo-all --dbname "$database_name" <<'EOF'
+
+\dt+;
+
+EOF
+}
+
+
+# ------------------------------------------------------------------------------
+update_table_owner() {
+    section "Update table owner to $database_user"
+
+    docker exec --interactive "$container_id" psql --echo-all --dbname "$database_name" <<'EOF'
+
+\dt+;
+
+SELECT USER;
+
+\du+;
+
+DO
+$$
+DECLARE
+   table_record regclass;
+BEGIN
+  FOR table_record IN
+   -- https://www.postgresql.org/docs/current/functions-matching.html#FUNCTIONS-POSIX-REGEXP
+   SELECT FORMAT('"%s"."%s"', table_schema, table_name) FROM information_schema.tables WHERE table_schema = 'mtaarhus-kommune'
+  LOOP
+    EXECUTE format('ALTER TABLE %s OWNER TO %s', table_record, 'local_postgres');
+  END LOOP;
+END;
+$$;
+
+\dt+;
+
+EOF
+}
+
+move_tables() {
+    section "Move tables from 'mtaarhus-kommune' schema to 'public'"
+
+    docker exec --interactive "$container_id" psql --echo-all --dbname "$database_name" <<'EOF'
+
+\dt+;
+
+-- https://dba.stackexchange.com/a/237854
+DO
+$$
+DECLARE
+   table_record regclass;
+BEGIN
+  FOR table_record IN
+   SELECT FORMAT('"%s"."%s"', table_schema, table_name) FROM information_schema.tables WHERE table_schema = 'mtaarhus-kommune'
+  LOOP
+    EXECUTE format('ALTER TABLE %s SET SCHEMA public', table_record);
+  END LOOP;
+END;
+$$;
+
+\dt+;
+
+EOF
+}
+
+update_metadata() {
+    section "Update QuantumLead table metadata"
+
+    docker exec --interactive "$container_id" psql --echo-all --dbname "$database_name" <<'EOF'
+UPDATE md_ets_metadata SET table_name = REGEXP_REPLACE(table_name, '^"mtaarhus-kommune"\.', '');
+SELECT * FROM md_ets_metadata;
+
+EOF
+}
+
+
+clean_up_metadata() {
+    section "Clean up QuantumLeap metadata"
+
+    docker exec --interactive "$container_id" psql --echo-all --dbname "$database_name" <<'EOF'
+DELETE FROM public.md_ets_metadata WHERE table_name IN (
+  '"etfall-detection-sensoe"',
+  '"etfall-detection-sensor"'
+);
+
+SELECT * FROM public.md_ets_metadata;
+
+\dt+
+
+EOF
+}
+
+check_quantumleap_response() {
+    section "Check that QuantumLeap responds"
+
+    docker compose --project-name iotlab-data-proxy-deployment-quantumleap exec quantumleap curl --silent --show-error http://localhost:8668/v2/entities
+
+#     docker exec --interactive "$container_id" psql --echo-all --dbname "$database_name" <<'EOF'
+# SELECT * FROM public.md_ets_metadata;
+
+# EOF
+
+}
+
+restore_data
+move_tables
+update_table_owner
+update_metadata
+
+clean_up_metadata
+
+check_quantumleap_response
+
+docker logs --tail 1 "$container_id"
