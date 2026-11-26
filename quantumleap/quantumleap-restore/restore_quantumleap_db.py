@@ -339,6 +339,9 @@ def restore_csv_export(target, export, args, report):
 
     for entry in export.manifest["tables"]:
         table, expected = entry["table"], entry.get("rows")
+        if args.table is not None and not table in args.table:
+            print(f"Skipping table {table:50} (not in {args.table})")
+            continue
         if entry.get("error"):
             report.append((schema, table, expected, None, f"failed at export: {entry['error']}"))
             continue
@@ -485,6 +488,7 @@ def main():
     parser.add_argument("--image", default=DEFAULT_IMAGE, help="image when creating the default container")
     parser.add_argument("--port", type=int, default=5434, help="host port of a created container")
     parser.add_argument("--database", default="quantumleap")
+    parser.add_argument("--table", nargs='*', action='extend', help="Table to include. If no tables are selected, all tables are included.")
     parser.add_argument("--user", default="postgres")
     parser.add_argument("--password", default="postgres", help="password of a created container")
     parser.add_argument("--replace", action="store_true", help="drop and recreate schemas that exist")
