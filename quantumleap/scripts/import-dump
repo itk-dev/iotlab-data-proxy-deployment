@@ -4,17 +4,39 @@ IFS=$'\n\t'
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 project_dir=$(cd "$(dirname "$script_dir")" && pwd)
+script_name="${BASH_SOURCE[0]}"
+
 bold=$(tput -Txterm-256color bold)
 normal=$(tput -Txterm-256color sgr0)
 
 cd "$project_dir"
 
-container_id=iotlab-data-proxy-deployment-quantumleap-quantumleap-timescale-1
-# dump_file_path=./dumps/quantumleap-mtaarhus-kommune-data-20261124-140555.zip
-dump_file_path=./dumps/quantumleap-mtaarhus-kommune-data-20260929-135332.zip
-restore_script_path=./quantumleap-restore/restore_quantumleap_db.py
-database_name=local_postgres
-database_user=local_postgres
+usage() {
+    (>&2 cat <<EOF
+Usage: $script_name restore_script_path container_id database_name database_user dump_file_path
+
+Examples:
+
+  $script_name ./quantumleap-restore/restore_quantumleap_db.py \\
+      \$(docker compose ps quantumleap-timescale --quiet) \\
+      local_postgres \\
+      local_postgres \\
+      ./dumps/quantumleap-mtaarhus-kommune-data-20260929-135332.zip
+
+EOF
+    )
+}
+
+if [ "$#" -lt 5 ]; then
+    usage
+    exit 1
+fi
+
+restore_script_path="$1"
+container_id="$2"
+database_name="$3"
+database_user="$4"
+dump_file_path="$5"
 
 section() {
     echo "${bold}$*${normal}"
@@ -102,7 +124,8 @@ update_metadata() {
 
     docker exec --interactive "$container_id" psql --echo-all --dbname "$database_name" <<'EOF'
 UPDATE md_ets_metadata SET table_name = REGEXP_REPLACE(table_name, '^"mtaarhus-kommune"\.', '');
-SELECT * FROM md_ets_metadata;
+
+-- SELECT * FROM md_ets_metadata;
 
 EOF
 }
@@ -117,7 +140,7 @@ DELETE FROM public.md_ets_metadata WHERE table_name IN (
   '"etfall-detection-sensor"'
 );
 
-SELECT * FROM public.md_ets_metadata;
+-- SELECT * FROM public.md_ets_metadata;
 
 \dt+
 
@@ -127,7 +150,7 @@ EOF
 check_quantumleap_response() {
     section "Check that QuantumLeap responds"
 
-    docker compose --project-name iotlab-data-proxy-deployment-quantumleap exec quantumleap curl --silent --show-error http://localhost:8668/v2/entities
+    docker exec --interactive "$container_id" curl --silent --show-error http://quantumleap:8668/v2/entities
 
 #     docker exec --interactive "$container_id" psql --echo-all --dbname "$database_name" <<'EOF'
 # SELECT * FROM public.md_ets_metadata;
