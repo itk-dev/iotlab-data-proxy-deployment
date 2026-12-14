@@ -9,7 +9,6 @@ See [Installation](#installation) for instructions on how the install this proje
 >
 > * "[timescale/timescaledb-ha:pg18-oss does not include timescale
 >   extension](https://github.com/timescale/timescaledb-docker/issues/363)"
-> * The `md_ets_metadata` table is missing in the QuantumLeap data export
 
 The setup consists of four docker compose setups:
 
