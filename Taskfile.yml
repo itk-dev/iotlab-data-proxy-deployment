@@ -18,6 +18,8 @@ includes:
     dir: grafana
     vars:
       COMPOSE_PROJCET_NAME: iotlab-data-proxy-deployment-grafana
+  dev:
+    taskfile: ./Taskfile.dev.yml
   prod:
     taskfile: ./Taskfile.prod.yml
 
