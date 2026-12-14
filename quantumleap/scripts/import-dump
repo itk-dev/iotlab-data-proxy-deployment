@@ -21,11 +21,21 @@ Examples:
       \$(docker compose ps quantumleap-timescale --quiet) \\
       local_postgres \\
       local_postgres \\
-      ./dumps/quantumleap-mtaarhus-kommune-data-20260929-135332.zip
+      ./dumps/quantumleap-mtaarhus-kommune-data-20261211-112119.zip.zip
 
 EOF
     )
 }
+
+if ! command -v python3 >/dev/null 2>&1; then
+    (>&2 cat <<EOF
+Cannot run python3!
+EOF
+     )
+
+     exit 1
+fi
+
 
 if [ "$#" -lt 5 ]; then
     usage
@@ -51,8 +61,12 @@ restore_data() {
         "$dump_file_path" \
         --database="$database_name" \
         --user="$database_user" \
-        --replace \
-        --table=etaccelerometer-sensor
+        --replace
+        # --skip-table=etfall-detection-sensoe \
+        # --skip-table=etfall-detection-sensor
+        # --table=etdeos-teo \
+        # --table=etfall-detection-sensoe \
+        # --table=etaccelerometer-sensor
 
     docker exec --interactive "$container_id" psql --echo-all --dbname "$database_name" <<'EOF'
 
@@ -150,7 +164,7 @@ EOF
 check_quantumleap_response() {
     section "Check that QuantumLeap responds"
 
-    docker exec --interactive "$container_id" curl --silent --show-error http://quantumleap:8668/v2/entities
+    docker exec --interactive "$container_id" curl --verbose --show-error http://quantumleap:8668/v2/entities
 
 #     docker exec --interactive "$container_id" psql --echo-all --dbname "$database_name" <<'EOF'
 # SELECT * FROM public.md_ets_metadata;
@@ -164,8 +178,8 @@ move_tables
 update_table_owner
 update_metadata
 
-clean_up_metadata
+# clean_up_metadata
 
-check_quantumleap_response
+# check_quantumleap_response
 
-docker logs --tail 1 "$container_id"
+docker logs --tail 1000 "$container_id" 2>&1 | grep ERROR | tail -1
